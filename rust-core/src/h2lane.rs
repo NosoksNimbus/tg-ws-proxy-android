@@ -77,7 +77,7 @@ impl H2Pool {
         let tcp = TcpStream::connect((host, 443)).await.map_err(|e| e.to_string())?;
         let _ = tcp.set_nodelay(true);
         let name = ServerName::try_from(host.to_string()).map_err(|e| e.to_string())?;
-        let tls = TlsConnector::from(tls_h2()).connect(name, tcp).await.map_err(|e| e.to_string())?;
+        let tls = TlsConnector::from(tls_h2()).connect(name, crate::ws::FragTcp::new(tcp)).await.map_err(|e| e.to_string())?;
         if tls.get_ref().1.alpn_protocol() != Some(b"h2") {
             return Err("server did not negotiate HTTP/2".into());
         }

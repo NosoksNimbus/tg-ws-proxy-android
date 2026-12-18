@@ -138,7 +138,7 @@
     <string name="alert_title">TG WS Proxy: проблема</string>
     <string name="alert_start_failed">Прокси не запустился: %1$s</string>
     <string name="alert_crashing">Прокси падает слишком часто (%1$d раз за 10 минут)</string>
-    <string name="verdict_filtered">Обычные сайты открываются, а Telegram и Cloudflare — нет. Похоже, сеть фильтрует эти адреса. Попробуйте другую сеть или Wi-Fi.</string>
+    <string name="verdict_filtered">Обычные сайты открываются, а Telegram и Cloudflare — нет. Похоже, сеть фильтрует эти адреса. Включите WARP ниже или смените сеть.</string>
     <string name="save">Сохранить</string>
     <string name="theme_title">Тема</string>
     <string name="theme_glass">Жидкое стекло</string>
@@ -185,6 +185,8 @@
     <string name="ob_title_5">Не работает на мобильном интернете?</string>
     <string name="ob_text_5">Некоторые операторы блокируют Telegram. Откройте вкладку «Сеть» и нажмите «Проверить связь». Если все пути красные, включите WARP: получите бесплатный конфиг на сайте ниже, загрузите его в «Настройки → WARP» и включите переключатель. Туннель будет включаться сам на мобильном интернете и выключаться на Wi-Fi.</string>
     <string name="h2_media">HTTP/2-линия для медиа</string>
+    <string name="tls_fragment">Дробить TLS-рукопожатие</string>
+    <string name="tls_fragment_hint">Отправляет начало TLS-рукопожатия мелкими кусками. Включите, если прокси работает по Wi-Fi, но зависает в мобильной сети.</string>
     <string name="h2_media_hint">Быстрее скачивает медиа через Cloudflare (нужен резервный путь Cloudflare).</string>
     <string name="fake_tls">Fake-TLS домен (необязательно)</string>
     <string name="fake_tls_hint">Маскирует прокси под HTTPS-соединение с этим сайтом, например www.google.com. Если задан, ссылка использует secret ee. Пусто = выключено.</string>
@@ -192,4 +194,6 @@
     <string name="warp_wifi_hint">Выключено по умолчанию. Включите, если Telegram блокируется и на вашем Wi-Fi. Выключите оба переключателя, чтобы полностью отключить WARP.</string>
     <string name="warp_youtube">Пускать YouTube через WARP</string>
     <string name="warp_youtube_hint">Приложения YouTube (официальные и ReVanced/Vanced) идут через туннель в любой сети, даже если переключатели для Telegram выключены. Нужен конфиг WARP.</string>
+    <string name="check_enable_warp">Включить WARP и проверить снова</string>
+    <string name="check_warp_no_config">Загрузите конфиг WARP в «Настройки» → WARP и повторите проверку.</string>
 </resources>

@@ -34,6 +34,7 @@ class FormState {
     var cfWorker by mutableStateOf("")
     var fakeTls by mutableStateOf("")
     var h2Media by mutableStateOf(true)
+    var tlsFragment by mutableStateOf(false)
     var poolMobile by mutableStateOf("")
     var poolWifi by mutableStateOf("")
     var profiles by mutableStateOf(false)
@@ -84,6 +85,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var checkHistory by mutableStateOf<List<CheckRun>>(emptyList()); private set
     var vpnActive by mutableStateOf(false); private set
     var checkVerdict by mutableStateOf<String?>(null); private set
+    /** Ordinary sites work but Telegram/Cloudflare do not: offer WARP. */
+    var checkFiltered by mutableStateOf(false); private set
 
     // ---- updates -------------------------------------------------------------------------
     var updVersionLine by mutableStateOf(""); private set
@@ -119,6 +122,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         form.cfWorker = Settings.cfWorker(ctx)
         form.fakeTls = Settings.fakeTls(ctx)
         form.h2Media = Settings.h2Media(ctx)
+        form.tlsFragment = Settings.tlsFragment(ctx)
         form.poolMobile = Settings.poolMobile(ctx).toString()
         form.poolWifi = Settings.poolWifi(ctx).toString()
         form.profiles = Settings.profiles(ctx)
@@ -180,6 +184,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val before = Settings.toJson(ctx)
         Settings.setFakeTls(ctx, form.fakeTls)
         Settings.setH2Media(ctx, form.h2Media)
+        Settings.setTlsFragment(ctx, form.tlsFragment)
         Settings.save(
             ctx, p, s, form.dcIp, form.cfWorker, pm, pw, form.profiles, form.cfproxy,
             form.autostart, form.verbose, form.keepAwake, form.autoUpdate, form.wifiOnly,
@@ -313,12 +318,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ============================= connectivity check =====================================
 
+    /** Turns WARP on for every network, waits for the tunnel and checks again. */
+    fun enableWarpAndRecheck() {
+        WarpManager.setEnabled(ctx, true)
+        WarpManager.setWifiEnabled(ctx, true)
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(7000)
+            runCheck()
+        }
+    }
+
     fun runCheck() {
         if (checkRunning) return
         if (!saveForm()) return
         checkRunning = true
         checkLines = emptyList()
         checkVerdict = null
+        checkFiltered = false
         val cfg = Settings.toJson(ctx)
         viewModelScope.launch(Dispatchers.IO) {
             var out: JSONObject? = null
@@ -363,6 +379,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 name, ok, if (ok) str(R.string.check_ms, r.optInt("ms")) else r.optString("error"))
         }
         checkLines = lines
+        checkFiltered = net && !ws && !cf && !tcp
         val extra = if (o.optBoolean("cf_needs_proxy")) "\n" + str(R.string.check_cf_needs_proxy) else ""
         checkVerdict = str(
             when {

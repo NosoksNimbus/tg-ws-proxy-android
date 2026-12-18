@@ -20,6 +20,8 @@ pub struct Cfg {
     pub h2_media: bool,
     /// Accept a PROXY protocol v1 header (behind nginx/haproxy).
     pub proxy_protocol: bool,
+    /// Split the TLS ClientHello into small TCP segments (anti-DPI).
+    pub tls_fragment: bool,
 }
 
 fn str_list(v: Option<&serde_json::Value>) -> Vec<String> {
@@ -65,5 +67,6 @@ pub fn parse(json: &str) -> Result<Cfg, String> {
         fake_tls_domain: v["fake_tls_domain"].as_str().unwrap_or("").trim().to_lowercase(),
         h2_media: v["h2_media"].as_bool().unwrap_or(true),
         proxy_protocol: v["proxy_protocol"].as_bool().unwrap_or(false),
+        tls_fragment: v["tls_fragment"].as_bool().unwrap_or(false),
     })
 }

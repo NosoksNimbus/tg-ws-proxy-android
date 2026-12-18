@@ -1,5 +1,8 @@
 //! Minimal WebSocket client (RFC 6455, binary frames) over TCP, TLS or fronted TLS.
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
@@ -17,6 +20,67 @@ use crate::util::{build_frame, mask_in_place};
 pub trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
 pub type Stream = Box<dyn Io>;
+
+
+static TLS_FRAGMENT: AtomicBool = AtomicBool::new(false);
+
+/// Enables splitting of the first TLS record (ClientHello) into small TCP segments.
+/// Helps against DPI that matches the SNI inside a single packet.
+pub fn set_tls_fragment(on: bool) {
+    TLS_FRAGMENT.store(on, Ordering::Relaxed);
+}
+
+/// Caps of the first writes on a fresh connection: the ClientHello leaves in 4 pieces,
+/// so the SNI never sits whole inside one segment.
+const FRAG_CAPS: [usize; 3] = [1, 5, 24];
+
+/// TcpStream that fragments the first TLS handshake write when `TLS_FRAGMENT` is on.
+pub struct FragTcp {
+    inner: TcpStream,
+    sent: usize,
+    active: bool,
+}
+
+impl FragTcp {
+    pub fn new(inner: TcpStream) -> Self {
+        let _ = inner.set_nodelay(true);
+        Self { inner, sent: 0, active: TLS_FRAGMENT.load(Ordering::Relaxed) }
+    }
+}
+
+impl AsyncRead for FragTcp {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut tokio::io::ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for FragTcp {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, data: &[u8]) -> Poll<std::io::Result<usize>> {
+        if self.active && self.sent < FRAG_CAPS.len() {
+            // only fragment a real TLS handshake record (0x16 = handshake)
+            if self.sent == 0 && data.first() != Some(&0x16) {
+                self.active = false;
+            } else {
+                let cap = FRAG_CAPS[self.sent];
+                let n = data.len().min(cap);
+                let r = Pin::new(&mut self.inner).poll_write(cx, &data[..n]);
+                if let Poll::Ready(Ok(w)) = &r {
+                    if *w > 0 {
+                        self.sent += 1;
+                    }
+                }
+                return r;
+            }
+        }
+        Pin::new(&mut self.inner).poll_write(cx, data)
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
 
 const MAX_MESSAGE: u64 = 16 * 1024 * 1024;
 
@@ -121,7 +185,7 @@ pub async fn https_get(host: &str, path: &str, tmo: Duration) -> Result<String, 
     let run = async {
         let tcp = TcpStream::connect((host, 443)).await.map_err(WsError::io)?;
         let name = ServerName::try_from(host.to_string()).map_err(|e| WsError(e.to_string()))?;
-        let mut tls = TlsConnector::from(tls_verified()).connect(name, tcp).await.map_err(WsError::io)?;
+        let mut tls = TlsConnector::from(tls_verified()).connect(name, FragTcp::new(tcp)).await.map_err(WsError::io)?;
         let req = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: tg-ws-proxy\r\nConnection: close\r\n\r\n");
         tls.write_all(req.as_bytes()).await.map_err(WsError::io)?;
         let mut raw = Vec::new();
@@ -180,7 +244,7 @@ pub async fn connect(
             let name = sni.unwrap_or(domain).to_string();
             let sn = ServerName::try_from(name).map_err(|e| WsError(format!("bad server name: {e}")))?;
             let cfg = if sni.is_some() { tls_unverified() } else { tls_verified() };
-            let tls = TlsConnector::from(cfg).connect(sn, tcp).await.map_err(WsError::io)?;
+            let tls = TlsConnector::from(cfg).connect(sn, FragTcp::new(tcp)).await.map_err(WsError::io)?;
             let b: Stream = Box::new(tls);
             b
         } else {
@@ -331,5 +395,54 @@ impl WsReader {
                 _ => {}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod frag_tests {
+    use super::*;
+    use tokio::io::AsyncReadExt;
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn clienthello_is_split_but_intact() {
+        set_tls_fragment(true);
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        let srv = tokio::spawn(async move {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut got = vec![0u8; 200];
+            s.read_exact(&mut got).await.unwrap();
+            got
+        });
+        let mut f = FragTcp::new(TcpStream::connect(addr).await.unwrap());
+        let mut data = vec![0x16, 0x03, 0x01];
+        data.extend((0..197u16).map(|i| i as u8));
+        // each write() reports how much the wrapper accepted: 1, 5, 24, then the rest
+        let mut sizes = vec![];
+        let mut off = 0;
+        while off < data.len() {
+            let n = f.write(&data[off..]).await.unwrap();
+            sizes.push(n);
+            off += n;
+        }
+        f.flush().await.unwrap();
+        assert_eq!(sizes, vec![1, 5, 24, 170], "unexpected split: {sizes:?}");
+        assert_eq!(srv.await.unwrap(), data, "bytes must arrive unchanged");
+    }
+
+    #[tokio::test]
+    async fn non_tls_first_write_is_not_fragmented() {
+        set_tls_fragment(true);
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        let srv = tokio::spawn(async move {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = [0u8; 64];
+            s.read(&mut buf).await.unwrap()
+        });
+        let mut f = FragTcp::new(TcpStream::connect(addr).await.unwrap());
+        f.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
+        assert_eq!(srv.await.unwrap(), 18);
     }
 }

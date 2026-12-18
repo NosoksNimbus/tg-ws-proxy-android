@@ -13,6 +13,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import org.flowseal.tgwsproxy.WarpManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -103,6 +107,10 @@ private fun Rate(icon: Int, value: String?, tint: androidx.compose.ui.graphics.C
 @Composable
 fun NetworkScreen(vm: MainViewModel) {
     val f = vm.form
+    val ctx = LocalContext.current
+    val warpConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        vm.enableWarpAndRecheck()
+    }
     TabColumn {
         ScreenTitle(stringResource(R.string.tab_network))
 
@@ -135,6 +143,17 @@ fun NetworkScreen(vm: MainViewModel) {
             }
             vm.checkVerdict?.let {
                 Text(it, color = G.cyan, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
+            }
+            if (vm.checkFiltered && !vm.checkRunning) {
+                GapH(10.dp)
+                if (WarpManager.hasConfig(ctx)) {
+                    GlassButton(stringResource(R.string.check_enable_warp), {
+                        val i = WarpManager.vpnPermissionIntent(ctx)
+                        if (i != null) warpConsent.launch(i) else vm.enableWarpAndRecheck()
+                    }, Modifier.fillMaxWidth(), primary = true)
+                } else {
+                    Hint(stringResource(R.string.check_warp_no_config))
+                }
             }
         }
 
@@ -244,6 +263,8 @@ fun SettingsScreen(vm: MainViewModel) {
             Hint(stringResource(R.string.cf_worker_hint), Modifier.padding(top = 4.dp))
             GlassSwitchRow(stringResource(R.string.h2_media), f.h2Media, { f.h2Media = it })
             Hint(stringResource(R.string.h2_media_hint), Modifier.padding(top = 4.dp))
+            GlassSwitchRow(stringResource(R.string.tls_fragment), f.tlsFragment, { f.tlsFragment = it })
+            Hint(stringResource(R.string.tls_fragment_hint), Modifier.padding(top = 4.dp))
             GlassField(f.fakeTls, { f.fakeTls = it }, stringResource(R.string.fake_tls),
                 singleLine = true, mono = true)
             Hint(stringResource(R.string.fake_tls_hint), Modifier.padding(top = 4.dp))

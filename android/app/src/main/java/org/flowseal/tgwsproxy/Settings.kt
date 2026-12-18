@@ -63,6 +63,8 @@ object Settings {
     fun setFakeTls(ctx: Context, v: String) = prefs(ctx).edit().putString("fake_tls", v.trim().lowercase()).apply()
     fun h2Media(ctx: Context): Boolean = prefs(ctx).getBoolean("h2_media", true)
     fun setH2Media(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("h2_media", v).apply()
+    fun tlsFragment(ctx: Context): Boolean = prefs(ctx).getBoolean("tls_fragment", false)
+    fun setTlsFragment(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("tls_fragment", v).apply()
 
     fun cfWorker(ctx: Context): String = prefs(ctx).getString("cf_worker", "") ?: ""
     fun autostart(ctx: Context): Boolean = prefs(ctx).getBoolean("autostart", false)
@@ -135,6 +137,7 @@ object Settings {
             .put("verbose", verbose(ctx))
             .put("fake_tls_domain", fakeTls(ctx))
             .put("h2_media", h2Media(ctx))
+            .put("tls_fragment", tlsFragment(ctx))
             .toString()
     }
 

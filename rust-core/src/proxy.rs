@@ -989,6 +989,7 @@ pub fn start(cfg_json: &str) -> String {
         .and_then(|v| v["verbose"].as_bool())
         .unwrap_or(false);
     crate::logbuf::set_verbose(verbose);
+    crate::ws::set_tls_fragment(cfg.tls_fragment);
 
     let listener = match std::net::TcpListener::bind((cfg.host.as_str(), cfg.port)) {
         Ok(l) => l,

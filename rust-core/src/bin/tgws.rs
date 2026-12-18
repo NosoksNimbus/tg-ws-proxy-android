@@ -20,6 +20,7 @@ const HELP: &str = "\
   --no-secure               use port 80 for Cloudflare proxy/worker
   --fake-tls-domain DOMAIN  Fake-TLS (ee secret) masking domain
   --force-test-dc           force all traffic to Telegram test DCs
+  --tls-fragment            split the TLS ClientHello into small segments (anti-DPI)
   --proxy-protocol          accept PROXY protocol v1 (behind nginx/haproxy)
   -h, --help";
 
@@ -36,7 +37,7 @@ fn main() {
     let (mut cf, mut pool, mut verbose, mut h2) = (true, 4u64, false, true);
     let (mut fake, mut log_file) = (String::new(), String::new());
     let (mut log_mb, mut log_backups) = (5.0f64, 1u32);
-    let (mut no_secure, mut test_dc, mut pp) = (false, false, false);
+    let (mut no_secure, mut test_dc, mut pp, mut frag) = (false, false, false, false);
 
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -60,6 +61,7 @@ fn main() {
             "--no-secure" => no_secure = true,
             "--force-test-dc" => test_dc = true,
             "--proxy-protocol" => pp = true,
+            "--tls-fragment" => frag = true,
             "--fake-tls-domain" | "--fake-tls" => fake = val(),
             "-v" | "--verbose" => verbose = true,
             _ => usage(),
@@ -77,7 +79,7 @@ fn main() {
         "host": host, "port": port, "secret": secret, "dc_ip": dc,
         "cfproxy": cf, "cfproxy_worker_domain": workers, "cfproxy_user_domain": domains,
         "pool_size": pool, "verbose": verbose, "fake_tls_domain": fake, "h2_media": h2,
-        "no_secure": no_secure, "force_test_dc": test_dc, "proxy_protocol": pp,
+        "no_secure": no_secure, "force_test_dc": test_dc, "proxy_protocol": pp, "tls_fragment": frag,
     })
     .to_string();
 
