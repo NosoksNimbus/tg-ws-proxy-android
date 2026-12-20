@@ -131,3 +131,24 @@ Gradle сам запускает `cargo ndk` для `rust-core`. Список а
 ## Лицензия
 
 MIT. Исходное ядро и идея — [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy).
+
+## Проверка APK
+
+Релизные APK подписываются одним постоянным ключом; Android не даст установить обновление с другой подписью. Отпечаток ключа и политика безопасности описаны в [SECURITY.md](SECURITY.md).
+
+## Разработка
+
+Тесты ядра (Rust):
+
+```sh
+cd rust-core
+cargo test
+```
+
+Тесты `rust-core/tests/golden.rs` сверяют вывод Rust с оригинальной Python-реализацией по эталонным векторам из `rust-core/tests/golden/*.json` (обфускация MTProto, Fake-TLS, `MsgSplitter`). Чтобы пересоздать векторы, укажите путь к оригиналу [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) в `PYTHONPATH`:
+
+```sh
+PYTHONPATH=/path/to/tg-ws-proxy python3 scripts/gen_golden.py
+```
+
+Генератор детерминирован; после изменения вывода закоммитьте обновлённые JSON.

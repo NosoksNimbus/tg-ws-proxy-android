@@ -24,9 +24,9 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "17"
@@ -57,11 +57,12 @@ jobs:
           # Prebuilt cargo-ndk: compiling it from source would add minutes.
           curl -sSL -o cargo-ndk.tgz \
             https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-unknown-linux-gnu-v4.1.2.tgz
+          echo "9451622c4567e8abb2c8005001855e32901c0b716ccdd3a173a4375fd03426e1  cargo-ndk.tgz" | sha256sum -c -
           tar -xzf cargo-ndk.tgz
           find . -name 'cargo-ndk*' -type f -exec install -m 755 {} "$HOME/.cargo/bin/" \;
           cargo ndk --version
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
       - name: Resolve version
         id: ver
@@ -97,6 +98,10 @@ jobs:
             echo "::warning::No signing key: building with a throwaway debug key (not updatable)."
           fi
 
+      - name: Rust tests
+        working-directory: rust-core
+        run: cargo test
+
       - name: Build APK
         working-directory: android
         env:
@@ -116,7 +121,7 @@ jobs:
           cp android/app/build/outputs/apk/release/*.apk \
              "TgWsProxy-${{ steps.ver.outputs.version }}.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: TgWsProxy_android
           path: TgWsProxy-*.apk

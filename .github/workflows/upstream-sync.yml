@@ -1,0 +1,46 @@
+name: Upstream sync check
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Compare with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CORE=$(grep -m1 '^version' rust-core/Cargo.toml | cut -d'"' -f2)
+          UP=$(gh api repos/Flowseal/tg-ws-proxy/releases/latest --jq .tag_name 2>/dev/null || true)
+          if [ -z "$UP" ]; then
+            # no releases: fall back to the highest version tag
+            UP=$(gh api --paginate repos/Flowseal/tg-ws-proxy/tags --jq '.[].name' | sort -V | tail -1)
+          fi
+          [ -n "$UP" ] || { echo "::error::cannot determine upstream version"; exit 1; }
+          UPV="${UP#v}"
+          echo "core=$CORE upstream=$UPV"
+          NEWEST=$(printf '%s\n%s\n' "$CORE" "$UPV" | sort -V | tail -1)
+          if [ "$CORE" = "$UPV" ] || [ "$NEWEST" != "$UPV" ]; then
+            echo "Up to date."
+            exit 0
+          fi
+          TITLE="Upstream tg-ws-proxy v$UPV released"
+          BODY="Upstream **Flowseal/tg-ws-proxy** released \`$UP\`; this port's core is \`$CORE\`.
+
+          Compare: https://github.com/Flowseal/tg-ws-proxy/compare/v$CORE...$UP"
+          N=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
+               --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ -n "$N" ]; then
+            gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+          fi
