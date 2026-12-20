@@ -51,6 +51,7 @@ class ProxyService : Service() {
         private const val UPDATE_MIN_GAP_MS = 6 * 60 * 60 * 1000L
         private const val NET_RESET_GAP_MS = 3_000L
         private const val TRAFFIC_EVERY_MS = 10_000L
+        private const val TRAFFIC_EVERY_SAVING_MS = 30_000L
         private const val CRASH_WINDOW_MS = 10 * 60_000L
         private const val CRASH_ALERT_COUNT = 3
 
@@ -345,7 +346,7 @@ class ProxyService : Service() {
         override fun run() {
             if (!wanted) return
             thread(name = "traffic-poll") { pollTraffic() }
-            main.postDelayed(this, TRAFFIC_EVERY_MS)
+            main.postDelayed(this, if (Settings.batterySaving(this@ProxyService)) TRAFFIC_EVERY_SAVING_MS else TRAFFIC_EVERY_MS)
         }
     }
 

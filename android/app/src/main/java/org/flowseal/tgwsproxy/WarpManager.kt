@@ -19,7 +19,10 @@ import androidx.compose.runtime.setValue
 import org.amnezia.awg.backend.GoBackend
 import org.amnezia.awg.backend.Tunnel
 import org.amnezia.awg.config.Config
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.util.UUID
 import java.util.concurrent.Executors
 
 /**
@@ -37,7 +40,15 @@ object WarpManager {
     private const val TAG = "WarpManager"
     private const val DEBOUNCE_MS = 1500L
 
-    enum class Status { OFF, NO_CONFIG, NEED_PERMISSION, WAITING, PAUSED_VPN, CONNECTING, UP, ERROR }
+    enum class Status { OFF, NO_CONFIG, NO_APPS, NEED_PERMISSION, WAITING, PAUSED_VPN, CONNECTING, UP, ERROR }
+
+    /** A stored config as the UI sees it: never contains keys. [endpoint] is "host:port" or null. */
+    class ConfigInfo(val id: String, val name: String, val endpoint: String?)
+
+    /** Tunnel counters from the library; [handshakeMs] is the epoch time of the last handshake (0 = never). */
+    class Stats(val rx: Long, val tx: Long, val handshakeMs: Long)
+
+    private class Stored(val id: String, val name: String, val text: String)
 
     var status by mutableStateOf(Status.OFF)
         private set
@@ -46,6 +57,14 @@ object WarpManager {
 
     /** Shown after a successful import when some options had to be skipped. */
     var lastNote by mutableStateOf<String?>(null)
+        private set
+
+    /** Name of the config we switched to automatically after the previous one failed. */
+    var failoverNote by mutableStateOf<String?>(null)
+        private set
+
+    /** Bumped on every change of the stored configs/selection so the UI re-reads them. */
+    var cfgVersion by mutableStateOf(0)
         private set
 
     /** Telegram clients routed through the tunnel (only those that are installed are used). */
@@ -91,6 +110,14 @@ object WarpManager {
     @Volatile private var stopGen = 0
     @Volatile private var retryCount = 0
     private val retryDelaysMs = longArrayOf(30_000L, 120_000L, 120_000L)
+    /** Config ids that already failed during the current outage (failover tries each once). */
+    private val outageTried = HashSet<String>()
+    /** What the running tunnel was built for: active config id + routed packages. */
+    @Volatile private var appliedKey: String? = null
+    private const val HEALTH_FIRST_MS = 25_000L
+    private const val HEALTH_NEXT_MS = 15_000L
+    private var healthTries = 0
+    private val healthTask = Runnable { checkHealth() }
     private var consentNotified = false
 
     private val refreshTask = Runnable { appCtx?.let { refresh(it) } }
@@ -121,7 +148,7 @@ object WarpManager {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("warp", Context.MODE_PRIVATE)
 
     fun enabled(ctx: Context): Boolean = prefs(ctx).getBoolean("enabled", false)
-    fun hasConfig(ctx: Context): Boolean = !prefs(ctx).getString("conf", null).isNullOrBlank()
+    fun hasConfig(ctx: Context): Boolean = synchronized(cfgLock) { loadConfigs(ctx).isNotEmpty() }
 
     /** Also keep WARP on while connected to Wi-Fi (off by default). */
     fun wifiEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("wifi_enabled", false)
@@ -131,22 +158,165 @@ object WarpManager {
         refresh(ctx)
     }
 
-    /** Route YouTube through WARP on any network (independent of the Telegram switches). */
-    fun youtubeEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("youtube", false)
-
-    fun setYoutubeEnabled(ctx: Context, v: Boolean) {
-        prefs(ctx).edit().putBoolean("youtube", v).apply()
-        refresh(ctx)
-    }
-
-    private fun anyEnabled(ctx: Context): Boolean = enabled(ctx) || wifiEnabled(ctx) || youtubeEnabled(ctx)
-
-    /** Which app groups the running tunnel was built for: (telegram, youtube). */
-    @Volatile private var appliedApps: Pair<Boolean, Boolean>? = null
-    @Volatile private var wantApps: Pair<Boolean, Boolean> = true to false
+    private fun anyEnabled(ctx: Context): Boolean = enabled(ctx) || wifiEnabled(ctx)
 
     fun setEnabled(ctx: Context, v: Boolean) {
         prefs(ctx).edit().putBoolean("enabled", v).apply()
+        refresh(ctx)
+    }
+
+    // ---- apps in the tunnel -------------------------------------------------------
+
+    fun telegramPackages(): List<String> = TELEGRAM_PACKAGES
+    fun youtubePackages(): List<String> = YOUTUBE_PACKAGES
+
+    private fun installed(pm: android.content.pm.PackageManager, pkg: String): Boolean =
+        try { pm.getApplicationInfo(pkg, 0); true } catch (_: Exception) { false }
+
+    /**
+     * Packages the user wants in the tunnel. On first call the old behaviour is migrated once:
+     * installed Telegram clients, YouTube apps if the old YouTube switch was on, and this app.
+     */
+    fun selectedApps(ctx: Context): Set<String> {
+        val p = prefs(ctx)
+        p.getStringSet("apps", null)?.let { return HashSet(it) }
+        val pm = ctx.packageManager
+        val set = HashSet<String>()
+        for (pkg in TELEGRAM_PACKAGES) if (installed(pm, pkg)) set.add(pkg)
+        val yt = p.getBoolean("youtube", false)
+        if (yt) for (pkg in YOUTUBE_PACKAGES) if (installed(pm, pkg)) set.add(pkg)
+        set.add(ctx.packageName)
+        val e = p.edit().putStringSet("apps", HashSet(set)).remove("youtube")
+        // The old YouTube switch kept the tunnel up on its own; keep that working.
+        if (yt && !anyEnabled(ctx)) e.putBoolean("enabled", true)
+        e.apply()
+        return set
+    }
+
+    fun setSelectedApps(ctx: Context, apps: Set<String>) {
+        prefs(ctx).edit().putStringSet("apps", HashSet(apps)).apply()
+        cfgVersion++
+        refresh(ctx)
+    }
+
+    /** Adds the installed apps of a preset to the selection, or removes them if all are already selected. */
+    fun applyPreset(ctx: Context, youtube: Boolean) {
+        val pm = ctx.packageManager
+        val group = (if (youtube) YOUTUBE_PACKAGES else TELEGRAM_PACKAGES).filter { installed(pm, it) }
+        if (group.isEmpty()) return
+        val cur = selectedApps(ctx)
+        setSelectedApps(ctx, if (cur.containsAll(group)) cur - group.toSet() else cur + group)
+    }
+
+    /** Selected packages that are installed right now (this is what goes into IncludedApplications). */
+    fun effectivePackages(ctx: Context): List<String> {
+        val pm = ctx.packageManager
+        return selectedApps(ctx).filter { it == ctx.packageName || installed(pm, it) }.sorted()
+    }
+
+    // ---- stored configs -------------------------------------------------------------
+
+    private val cfgLock = Any()
+
+    /** Reads the stored configs, migrating the old single "conf" entry once. Call under [cfgLock]. */
+    private fun loadConfigs(ctx: Context): MutableList<Stored> {
+        val p = prefs(ctx)
+        val list = ArrayList<Stored>()
+        val raw = p.getString("configs", null)
+        if (raw == null) {
+            val legacy = p.getString("conf", null)
+            if (!legacy.isNullOrBlank()) list.add(Stored(UUID.randomUUID().toString(), "WARP 1", legacy))
+            val e = p.edit().remove("conf")
+            e.putString("configs", encode(list))
+            list.firstOrNull()?.let { e.putString("active", it.id) }
+            e.apply()
+            return list
+        }
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(Stored(o.getString("id"), o.getString("name"), o.getString("text")))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "configs unreadable: ${e.javaClass.simpleName}")
+        }
+        return list
+    }
+
+    private fun encode(list: List<Stored>): String {
+        val arr = JSONArray()
+        for (c in list) arr.put(JSONObject().put("id", c.id).put("name", c.name).put("text", c.text))
+        return arr.toString()
+    }
+
+    private fun storeConfigs(ctx: Context, list: List<Stored>, active: String?) {
+        val e = prefs(ctx).edit().putString("configs", encode(list))
+        if (active != null) e.putString("active", active) else e.remove("active")
+        e.apply()
+        cfgVersion++
+    }
+
+    private fun activeOf(ctx: Context, list: List<Stored>): Stored? {
+        val id = prefs(ctx).getString("active", null)
+        return list.firstOrNull { it.id == id } ?: list.firstOrNull()
+    }
+
+    private fun endpointOf(text: String): String? =
+        Regex("(?im)^\\s*Endpoint\\s*=\\s*(\\S+)").find(text)?.groupValues?.get(1)
+
+    fun configs(ctx: Context): List<ConfigInfo> = synchronized(cfgLock) {
+        loadConfigs(ctx).map { ConfigInfo(it.id, it.name, endpointOf(it.text)) }
+    }
+
+    fun activeConfigId(ctx: Context): String? = synchronized(cfgLock) { activeOf(ctx, loadConfigs(ctx))?.id }
+
+    fun activeConfig(ctx: Context): ConfigInfo? = synchronized(cfgLock) {
+        activeOf(ctx, loadConfigs(ctx))?.let { ConfigInfo(it.id, it.name, endpointOf(it.text)) }
+    }
+
+    private fun activeText(ctx: Context): Pair<String, String>? = synchronized(cfgLock) {
+        activeOf(ctx, loadConfigs(ctx))?.let { it.id to it.text }
+    }
+
+    /** True when the active config sets PersistentKeepalive (then a handshake is expected even when idle). */
+    private fun activeHasKeepalive(ctx: Context): Boolean =
+        activeText(ctx)?.second?.let { Regex("(?im)^\\s*PersistentKeepalive\\s*=\\s*[1-9]").containsMatchIn(it) } ?: false
+
+    /** Manual choice by the user. */
+    fun setActive(ctx: Context, id: String) {
+        synchronized(cfgLock) {
+            val list = loadConfigs(ctx)
+            if (list.none { it.id == id }) return
+            storeConfigs(ctx, list, id)
+        }
+        outageTried.clear()
+        failoverNote = null
+        retryCount = 0
+        refresh(ctx)
+    }
+
+    fun renameConfig(ctx: Context, id: String, name: String) {
+        val n = name.trim().take(40)
+        if (n.isEmpty()) return
+        synchronized(cfgLock) {
+            val list = loadConfigs(ctx)
+            val i = list.indexOfFirst { it.id == id }
+            if (i < 0) return
+            list[i] = Stored(id, n, list[i].text)
+            storeConfigs(ctx, list, activeOf(ctx, list)?.id)
+        }
+    }
+
+    fun deleteConfig(ctx: Context, id: String) {
+        synchronized(cfgLock) {
+            val list = loadConfigs(ctx)
+            val wasActive = activeOf(ctx, list)?.id == id
+            list.removeAll { it.id == id }
+            storeConfigs(ctx, list, if (wasActive) list.firstOrNull()?.id else activeOf(ctx, list)?.id)
+        }
+        lastNote = null
+        outageTried.clear()
         refresh(ctx)
     }
 
@@ -155,7 +325,7 @@ object WarpManager {
      * Client-only AmneziaWG 2.0 signature options (I1..I5) are skipped when the bundled
      * library does not know them; [lastNote] then lists what was skipped.
      */
-    fun saveConfig(ctx: Context, text: String): String? {
+    fun saveConfig(ctx: Context, text: String, fileName: String? = null): String? {
         lastNote = null
         var t = normalize(text)
         if (!t.contains("[Interface]", ignoreCase = true) || !t.contains("[Peer]", ignoreCase = true)) {
@@ -164,9 +334,12 @@ object WarpManager {
         val skipped = ArrayList<String>()
         repeat(8) {
             try {
-                Config.parse(ByteArrayInputStream(withApps(ctx, t, wantApps).toByteArray()))
-                prefs(ctx).edit().putString("conf", t).apply()
+                Config.parse(ByteArrayInputStream(withApps(t, listOf(ctx.packageName)).toByteArray()))
+                addConfig(ctx, t, fileName)
                 if (skipped.isNotEmpty()) lastNote = skipped.joinToString(", ")
+                outageTried.clear()
+                failoverNote = null
+                retryCount = 0
                 refresh(ctx)
                 return null
             } catch (e: Exception) {
@@ -179,6 +352,21 @@ object WarpManager {
             }
         }
         return "too many unsupported options"
+    }
+
+    /** Stores a validated config as a new entry and makes it active (an identical one is just activated). */
+    private fun addConfig(ctx: Context, text: String, fileName: String?) = synchronized(cfgLock) {
+        val list = loadConfigs(ctx)
+        val same = list.firstOrNull { it.text == text }
+        if (same != null) {
+            storeConfigs(ctx, list, same.id)
+        } else {
+            val base = fileName?.substringBeforeLast('.')?.trim()?.take(40).orEmpty()
+            val name = base.ifEmpty { "WARP ${list.size + 1}" }
+            val id = UUID.randomUUID().toString()
+            list.add(Stored(id, name, text))
+            storeConfigs(ctx, list, id)
+        }
     }
 
     private fun normalize(raw: String): String =
@@ -209,12 +397,6 @@ object WarpManager {
         getter(e, "getText")?.toString()?.substringBefore('=')?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 }
             ?.let { append(" key=").append(it) }
         e.cause?.let { append(" cause=").append(it.javaClass.simpleName) }
-    }
-
-    fun clearConfig(ctx: Context) {
-        prefs(ctx).edit().remove("conf").apply()
-        lastNote = null
-        refresh(ctx)
     }
 
     /** Non-null when the system VPN consent dialog has to be shown first. */
@@ -297,6 +479,8 @@ object WarpManager {
         stopGen++
         retryCount = 0
         main.removeCallbacks(refreshTask)
+        main.removeCallbacks(healthTask)
+        outageTried.clear()
         synchronized(nets) { nets.clear() }
         synchronized(vpnNets) { vpnNets.clear() }
         down(app)
@@ -334,14 +518,18 @@ object WarpManager {
         }
         val onMobileOnly: Boolean = synchronized(nets) { nets.isNotEmpty() && nets.values.none { it } }
         val onWifi: Boolean = synchronized(nets) { nets.values.any { it } }
-        val wantTg = (enabled(app) && onMobileOnly) || (wifiEnabled(app) && onWifi)
-        val wantYt = youtubeEnabled(app) && synchronized(nets) { nets.isNotEmpty() }
-        val want = wantTg || wantYt
-        wantApps = wantTg to wantYt
+        val want = (enabled(app) && onMobileOnly) || (wifiEnabled(app) && onWifi)
         if (!want) {
             down(app)
             cancelConsentNotification(app)
+            outageTried.clear()
             status = Status.WAITING
+            return
+        }
+        val pkgs = effectivePackages(app)
+        if (pkgs.isEmpty()) {
+            down(app)
+            status = Status.NO_APPS
             return
         }
         // Any VPN network that is present while ours is not up belongs to another app.
@@ -351,8 +539,8 @@ object WarpManager {
             return
         }
         if (isUp) {
-            if (appliedApps != wantApps) {
-                // the set of routed apps changed (e.g. Wi-Fi -> mobile): rebuild the tunnel
+            if (appliedKey != keyOf(activeConfigId(app), pkgs)) {
+                // the active config or the set of routed apps changed: rebuild the tunnel
                 down(app)
                 exec.execute { main.post { refresh(app) } }
                 status = Status.CONNECTING
@@ -471,11 +659,13 @@ object WarpManager {
         val gen = stopGen
         exec.execute {
             try {
-                val raw = prefs(ctx).getString("conf", null) ?: return@execute
+                val (cfgId, raw) = activeText(ctx) ?: return@execute
+                val pkgs = effectivePackages(ctx)
+                if (pkgs.isEmpty()) return@execute
                 if (gen != stopGen) return@execute // stopped before we even began
-                val cfg = Config.parse(ByteArrayInputStream(withApps(ctx, raw, wantApps).toByteArray()))
+                val cfg = Config.parse(ByteArrayInputStream(withApps(raw, pkgs).toByteArray()))
                 backend(ctx).setState(tunnel, Tunnel.State.UP, cfg)
-                appliedApps = wantApps
+                appliedKey = keyOf(cfgId, pkgs)
                 isUp = true
                 lastError = null
                 if (gen != stopGen) {
@@ -492,14 +682,25 @@ object WarpManager {
                     return@execute
                 }
                 retryCount = 0
-                main.post { status = Status.UP }
+                main.post {
+                    status = Status.UP
+                    healthTries = 0
+                    main.removeCallbacks(healthTask)
+                    main.postDelayed(healthTask, HEALTH_FIRST_MS)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "tunnel up failed: $e")
                 isUp = false
                 lastError = e.message ?: describe(e)
                 if (gen == stopGen) {
                     main.post { status = Status.ERROR }
-                    scheduleRetry()
+                    // Try the next stored config first; plain backoff retries only when none is left.
+                    main.postDelayed({
+                        if (gen == stopGen && netCb != null && !isUp) {
+                            val app = appCtx
+                            if (app == null || !failover(app)) scheduleRetry()
+                        }
+                    }, 300L)
                 }
             } finally {
                 connecting = false
@@ -538,19 +739,103 @@ object WarpManager {
 
     // ---- config post-processing ------------------------------------------------------
 
-    /** Adds "IncludedApplications": only the chosen app groups (and this app) use the tunnel. */
-    private fun withApps(ctx: Context, raw: String, want: Pair<Boolean, Boolean>): String {
+    /** Adds "IncludedApplications": only the given packages use the tunnel. */
+    private fun withApps(raw: String, pkgs: List<String>): String {
         if (Regex("(?im)^\\s*(Included|Excluded)Applications\\s*=").containsMatchIn(raw)) return raw
-        val pm = ctx.packageManager
-        val wanted = (if (want.first) TELEGRAM_PACKAGES else emptyList()) +
-            (if (want.second) YOUTUBE_PACKAGES else emptyList())
-        val pkgs = wanted.filter {
-            try { pm.getApplicationInfo(it, 0); true } catch (_: Exception) { false }
-        } + ctx.packageName
         val header = Regex("(?im)^\\s*\\[Interface\\][^\\n]*$")
-        // Fail closed: without the section header we must not tunnel every app.
+        // Fail closed: without the section header (or without apps) we must not tunnel every app.
         if (!header.containsMatchIn(raw)) throw IllegalStateException("no [Interface] section")
+        if (pkgs.isEmpty()) throw IllegalStateException("no apps selected")
         return header.replaceFirst(raw, Regex.escapeReplacement(
             "[Interface]\nIncludedApplications = " + pkgs.joinToString(", ")))
+    }
+
+    private fun keyOf(configId: String?, pkgs: List<String>): String = (configId ?: "") + "|" + pkgs.joinToString(",")
+
+    // ---- statistics, health, failover, restart ----------------------------------------
+
+    /** Current tunnel counters, or null when the tunnel is not up / the library has none. Call off the main thread. */
+    fun readStats(): Stats? {
+        val b = backend ?: return null
+        if (!isUp) return null
+        return try {
+            val s = b.getStatistics(tunnel)
+            var hs = 0L
+            for (k in s.peers()) {
+                val p = s.peer(k) ?: continue
+                val v = try {
+                    p.javaClass.getMethod("latestHandshakeEpochMillis").invoke(p) as Long
+                } catch (_: Exception) {
+                    0L
+                }
+                if (v > hs) hs = v
+            }
+            Stats(s.totalRx(), s.totalTx(), hs)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Some time after the tunnel came up: no handshake and nothing received although we sent data
+     * (or a keepalive should have produced one) means this config does not work, so try the next.
+     */
+    private fun checkHealth() {
+        val app = appCtx ?: return
+        if (netCb == null || !isUp) return
+        val gen = stopGen
+        exec.execute {
+            val st = readStats()
+            main.post {
+                if (gen != stopGen || !isUp) return@post
+                if (st != null && st.handshakeMs > 0L) {
+                    outageTried.clear()
+                    return@post
+                }
+                val dead = st != null && st.rx == 0L && (st.tx > 0L || activeHasKeepalive(app))
+                if (dead && failover(app)) return@post
+                if (++healthTries < 12) {
+                    main.removeCallbacks(healthTask)
+                    main.postDelayed(healthTask, HEALTH_NEXT_MS)
+                }
+            }
+        }
+    }
+
+    /**
+     * Switches to the next stored config (round-robin) that has not failed yet in this outage.
+     * Returns false when there is nothing left to try.
+     */
+    private fun failover(app: Context): Boolean {
+        val (list, cur) = synchronized(cfgLock) {
+            val l = loadConfigs(app)
+            l to activeOf(app, l)
+        }
+        if (cur == null || list.size < 2) return false
+        outageTried.add(cur.id)
+        val i = list.indexOfFirst { it.id == cur.id }
+        val ordered = list.drop(i + 1) + list.take(i)
+        val next = ordered.firstOrNull { it.id !in outageTried } ?: return false
+        synchronized(cfgLock) { storeConfigs(app, list, next.id) }
+        failoverNote = next.name
+        retryCount = 0
+        refresh(app)
+        return true
+    }
+
+    /** Tears the tunnel down and brings it up again (new handshake, same config). */
+    fun restart(ctx: Context) {
+        val app = ctx.applicationContext
+        appCtx = app
+        outageTried.clear()
+        retryCount = 0
+        lastError = null
+        if (isUp || connecting) {
+            down(app)
+            status = Status.CONNECTING
+            exec.execute { main.post { refresh(app) } }
+        } else {
+            refresh(app)
+        }
     }
 }

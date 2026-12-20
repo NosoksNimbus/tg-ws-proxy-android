@@ -34,6 +34,10 @@
         <package android:name="app.revanced.android.apps.youtube.music" />
         <package android:name="app.rvx.android.youtube" />
         <package android:name="com.vanced.android.youtube" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

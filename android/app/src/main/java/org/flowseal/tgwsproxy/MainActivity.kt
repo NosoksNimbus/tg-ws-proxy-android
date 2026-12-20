@@ -23,6 +23,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import org.flowseal.tgwsproxy.ui.Onboarding
+import org.flowseal.tgwsproxy.ui.PowerSave
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.PowerManager
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -80,6 +85,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private val vm: MainViewModel by viewModels()
+
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            PowerSave.active = Settings.batterySaving(this@MainActivity)
+        }
+    }
+    private var powerReceiverOn = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -191,12 +203,21 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         visible = true
+        PowerSave.active = Settings.batterySaving(this)
+        if (!powerReceiverOn) {
+            registerReceiver(powerReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+            powerReceiverOn = true
+        }
         vm.setActive(true)
         handleIntent()
     }
 
     override fun onPause() {
         visible = false
+        if (powerReceiverOn) {
+            unregisterReceiver(powerReceiver)
+            powerReceiverOn = false
+        }
         vm.setActive(false)
         super.onPause()
     }

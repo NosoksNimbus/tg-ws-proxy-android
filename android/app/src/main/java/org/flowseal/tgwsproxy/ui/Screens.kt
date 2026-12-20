@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -58,7 +59,12 @@ fun HomeScreen(vm: MainViewModel) {
                     RunState.OFF -> R.string.state_off
                 }),
                 color = G.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Hint(vm.statusHint, Modifier.padding(top = 4.dp))
+            Hint(vm.statusHint, Modifier.padding(top = 4.dp).fillMaxWidth(),
+                center = true)
+            if (vm.runState == RunState.ERROR) {
+                Hint(stringResource(R.string.error_hint), Modifier.padding(top = 6.dp).fillMaxWidth(),
+                    center = true)
+            }
             if (vm.vpnActive) {
                 GapH(8.dp)
                 Text(
@@ -81,12 +87,81 @@ fun HomeScreen(vm: MainViewModel) {
             GapH(8.dp)
             Hint(vm.diagLine)
         }
+        if (vm.runState == RunState.ON) {
+            GapH(16.dp)
+            RouteCard(vm)
+        }
         GapH(16.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassButton(
                 stringResource(R.string.open_in_telegram), { vm.openInTelegram() },
                 Modifier.weight(1f), primary = true)
             GlassButton(stringResource(R.string.copy_link), { vm.copyLink() }, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun routeName(method: String): String = stringResource(when (method) {
+    "ws" -> R.string.route_ws
+    "worker" -> R.string.route_worker
+    "cf" -> R.string.route_cf
+    "tcp" -> R.string.route_tcp
+    "h2" -> R.string.route_h2
+    else -> R.string.route_unknown
+})
+
+private fun routeColor(method: String): androidx.compose.ui.graphics.Color = when (method) {
+    "ws" -> G.mint
+    "h2" -> G.seafoam
+    "worker", "cf" -> G.amber
+    "tcp" -> G.orange
+    else -> G.textDim
+}
+
+/** Which upstream path the traffic takes right now, in plain words. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun RouteCard(vm: MainViewModel) {
+    val a = vm.routesActive
+    val methods = listOf("ws" to a.ws, "worker" to a.worker, "cf" to a.cf, "tcp" to a.tcp, "h2" to a.h2)
+        .filter { it.second > 0 }
+    val summary = when {
+        a.ws > 0 -> R.string.route_sum_ws
+        a.worker > 0 -> R.string.route_sum_worker
+        a.cf > 0 -> R.string.route_sum_cf
+        a.tcp > 0 -> R.string.route_sum_tcp
+        a.h2 > 0 -> R.string.route_sum_h2
+        else -> R.string.route_sum_idle
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionTitle(stringResource(R.string.route_title))
+        if (methods.isNotEmpty()) {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                methods.forEach { (m, n) -> GlassChip("${routeName(m)} $n", routeColor(m)) }
+            }
+            GapH(10.dp)
+        }
+        Text(stringResource(summary), color = G.text, fontSize = 14.sp)
+        val dcs = vm.dcRoutes.filter { it.method.isNotEmpty() }
+        if (dcs.isNotEmpty()) {
+            GapH(10.dp)
+            dcs.forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(routeColor(r.method))
+                    GapW(8.dp)
+                    Text("DC${r.dc}", color = G.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.width(48.dp))
+                    Text(routeName(r.method), color = G.textDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    if (r.ms >= 0) {
+                        Text(stringResource(R.string.check_ms, r.ms), color = G.textDim, fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
         }
     }
 }
@@ -279,6 +354,15 @@ fun SettingsScreen(vm: MainViewModel) {
             GlassSwitchRow(stringResource(R.string.autostart), f.autostart, { f.autostart = it })
             GlassSwitchRow(stringResource(R.string.verbose), f.verbose, { f.verbose = it })
             GapH(8.dp)
+            Text(stringResource(R.string.battery_mode), color = G.text, fontSize = 15.5.sp)
+            Hint(stringResource(R.string.battery_mode_hint), Modifier.padding(top = 2.dp, bottom = 8.dp))
+            GlassSegmented(
+                listOf(
+                    "auto" to stringResource(R.string.battery_mode_auto),
+                    "on" to stringResource(R.string.battery_mode_on),
+                    "off" to stringResource(R.string.battery_mode_off)),
+                vm.batteryMode, { vm.setBatteryMode(it) })
+            GapH(8.dp)
             GlassButton(stringResource(R.string.battery), { vm.requestIgnoreBattery() },
                 Modifier.fillMaxWidth())
         }
@@ -290,31 +374,6 @@ fun SettingsScreen(vm: MainViewModel) {
 }
 
 // ================================= More =====================================================
-
-@Composable
-fun WarpScreen(vm: MainViewModel) {
-    TabColumn {
-        ScreenTitle(stringResource(R.string.tab_warp))
-        WarpCard()
-        GapH(16.dp)
-        val ctx = LocalContext.current
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.warp_howto_title))
-            Hint(stringResource(R.string.warp_howto_text))
-            GapH(8.dp)
-            GlassButton(
-                stringResource(R.string.warp_open_site),
-                {
-                    ctx.startActivity(
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://warp-generation.github.io/")))
-                },
-                Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
 
 @Composable
 fun MoreScreen(vm: MainViewModel, onExport: () -> Unit, onImport: () -> Unit, onHelp: () -> Unit = {}) {

@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,6 +126,10 @@ object G {
     val glassTop get() = if (Themes.palette.dark) Color.White.copy(alpha = 0.17f) else Color.White.copy(alpha = 0.75f)
     val glassBottom get() = if (Themes.palette.dark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.35f)
     val danger get() = Themes.palette.c
+    /** Route colours derived from the palette: amber (worker/cf), orange (tcp), green-cyan (h2). */
+    val amber get() = lerp(Themes.palette.d, Color(0xFFFFB020), 0.8f)
+    val orange get() = lerp(Themes.palette.c, Color(0xFFFF8A2A), 0.7f)
+    val seafoam get() = lerp(Themes.palette.d, Themes.palette.a, 0.5f)
     val navFill get() = Themes.palette.navFill
     val onAccent get() = Themes.palette.onAccent
 }
@@ -131,13 +138,15 @@ object G {
 @Composable
 fun GlassBackground(modifier: Modifier = Modifier) {
     if (Themes.current == AppTheme.GTA) { GtaBackground(modifier); return }
-    val t = rememberInfiniteTransition(label = "bg")
-    val a by t.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    val b by t.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(19000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
-    val c by t.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "c")
+    // Battery saving: a frozen frame, no infinite transition and no per-frame redraw.
+    val saving = PowerSave.active
+    val t = if (saving) null else rememberInfiniteTransition(label = "bg")
+    val a by (if (saving || t == null) rememberUpdatedState(0.4f) else t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "a"))
+    val b by (if (saving || t == null) rememberUpdatedState(0.5f) else t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(19000, easing = LinearEasing), RepeatMode.Reverse), label = "b"))
+    val c by (if (saving || t == null) rememberUpdatedState(0.6f) else t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "c"))
     Canvas(modifier.fillMaxSize().background(G.bg)) {
         val w = size.width
         val h = size.height
@@ -197,8 +206,9 @@ fun ScreenTitle(text: String) {
 }
 
 @Composable
-fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = G.textFaint, fontSize = 12.5.sp, lineHeight = 17.sp)
+fun Hint(text: String, modifier: Modifier = Modifier, center: Boolean = false) {
+    Text(text, modifier, color = G.textFaint, fontSize = 12.5.sp, lineHeight = 17.sp,
+        textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else null)
 }
 
 /** Pill button. [primary] gets an accent gradient, otherwise a plain glass pill. */
@@ -216,18 +226,20 @@ fun GlassButton(
     else Brush.verticalGradient(listOf(G.tint.copy(alpha = 0.16f), G.tint.copy(alpha = 0.06f)))
     Box(
         modifier
+            .alpha(if (enabled) 1f else 0.45f)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(fill)
             .border(1.dp, glassBorder(), shape)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             color = if (primary) G.onAccent else G.text,
             fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-            modifier = Modifier.then(if (enabled) Modifier else Modifier.background(Color.Transparent)),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }
@@ -314,17 +326,18 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
         RunState.ERROR -> G.pink
         RunState.OFF -> G.textDim
     }
-    val inf = rememberInfiniteTransition(label = "orb")
-    val rot by inf.animateFloat(
+    val saving = PowerSave.active
+    val inf = if (saving) null else rememberInfiniteTransition(label = "orb")
+    val rot by (if (saving || inf == null) rememberUpdatedState(0f) else inf.animateFloat(
         0f, 360f,
         infiniteRepeatable(tween(if (state == RunState.ON) 7000 else 1800, easing = LinearEasing)),
-        label = "rot")
-    val pulse by inf.animateFloat(
+        label = "rot"))
+    val pulse by (if (saving || inf == null) rememberUpdatedState(0.5f) else inf.animateFloat(
         0f, 1f,
         infiniteRepeatable(
             tween(when (state) { RunState.ON -> 2400; RunState.STARTING -> 1100; else -> 1600 },
                 easing = LinearEasing)),
-        label = "pulse")
+        label = "pulse"))
     val live = state != RunState.OFF
     val ringBrush = if (state == RunState.ERROR)
         Brush.sweepGradient(listOf(G.pink, G.violet, G.pink))
@@ -354,7 +367,7 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
                 .border(1.dp, glassBorder(), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_power), null, tint = accent, modifier = Modifier.size(58.dp))
+            Icon(painterResource(R.drawable.ic_power), androidx.compose.ui.res.stringResource(R.string.power_toggle), tint = accent, modifier = Modifier.size(58.dp))
         }
     }
 }
@@ -434,6 +447,52 @@ fun GlassNav(items: List<NavItem>, position: Float, onSelect: (Int) -> Unit, mod
     }
 }
 
+/** Row of mutually exclusive options; the selected one gets the accent fill. */
+@Composable
+fun GlassSegmented(
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.fillMaxWidth().clip(shape).border(1.dp, glassBorder(), shape).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        options.forEach { (key, label) ->
+            val on = key == selected
+            Box(
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(shape)
+                    .background(if (on) G.cyan.copy(alpha = 0.30f) else Color.Transparent)
+                    .clickable { onSelect(key) }
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (on) G.text else G.textDim, fontSize = 14.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** Small coloured pill, e.g. a route method with its session count. */
+@Composable
+fun GlassChip(text: String, color: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.clip(shape).background(color.copy(alpha = 0.18f))
+            .border(1.dp, color.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Dot(color)
+        GapW(6.dp)
+        Text(text, color = G.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
 @Composable
 fun Dot(color: Color, modifier: Modifier = Modifier) {
     Box(modifier.size(8.dp).clip(CircleShape).background(color))
@@ -452,15 +511,16 @@ private val unusedBorderStroke = BorderStroke(0.dp, Color.Transparent)
 /** Vice-City night: stars, striped sun over the sea, neon skyline, palms. Slowly animated. */
 @Composable
 fun GtaBackground(modifier: Modifier = Modifier) {
-    val t = rememberInfiniteTransition(label = "vice")
-    val glow by t.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(4500, easing = LinearEasing), RepeatMode.Reverse), label = "glow")
-    val twinkle by t.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), label = "tw")
-    val drift by t.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
-    val shimmer by t.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Reverse), label = "sh")
+    val saving = PowerSave.active
+    val t = if (saving) null else rememberInfiniteTransition(label = "vice")
+    val glow by (if (saving || t == null) rememberUpdatedState(0.5f) else t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(4500, easing = LinearEasing), RepeatMode.Reverse), label = "glow"))
+    val twinkle by (if (saving || t == null) rememberUpdatedState(0.5f) else t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), label = "tw"))
+    val drift by (if (saving || t == null) rememberUpdatedState(0.3f) else t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart), label = "drift"))
+    val shimmer by (if (saving || t == null) rememberUpdatedState(0.5f) else t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Reverse), label = "sh"))
 
     val rnd = remember { kotlin.random.Random(7) }
     val stars = remember { List(60) { Triple(rnd.nextFloat(), rnd.nextFloat() * 0.34f, rnd.nextFloat()) } }

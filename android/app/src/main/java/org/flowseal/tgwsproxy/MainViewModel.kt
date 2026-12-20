@@ -25,6 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.flowseal.tgwsproxy.ui.AppTheme
+import org.flowseal.tgwsproxy.ui.PowerSave
 import org.flowseal.tgwsproxy.ui.Themes
 import org.json.JSONObject
 
@@ -57,6 +58,19 @@ enum class RunState { OFF, STARTING, ON, ERROR }
 
 class CheckLine(val name: String, val ok: Boolean, val detail: String)
 
+/** Live sessions / cumulative sessions per upstream method, from the core's stats. */
+class RouteCounts(val ws: Int, val worker: Int, val cf: Int, val tcp: Int, val h2: Int) {
+    val any get() = ws + worker + cf + tcp + h2 > 0
+    companion object {
+        val EMPTY = RouteCounts(0, 0, 0, 0, 0)
+        fun of(o: JSONObject?) = if (o == null) EMPTY else RouteCounts(
+            o.optInt("ws"), o.optInt("worker"), o.optInt("cf"), o.optInt("tcp"), o.optInt("h2"))
+    }
+}
+
+/** Last working upstream method for one DC; [ms] < 0 = unknown. */
+class DcRoute(val dc: Int, val method: String, val ms: Int)
+
 class TrafficTotals(
     val todayMobile: String, val todayWifi: String,
     val monthMobile: String, val monthWifi: String,
@@ -75,6 +89,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var upRate by mutableStateOf<String?>(null); private set
     val history = mutableStateListOf<Float>()
     var diagLine by mutableStateOf(""); private set
+    var routesActive by mutableStateOf(RouteCounts.EMPTY); private set
+    var routesTotal by mutableStateOf(RouteCounts.EMPTY); private set
+    var dcRoutes by mutableStateOf<List<DcRoute>>(emptyList()); private set
+    var batteryMode by mutableStateOf("auto"); private set
     var logText by mutableStateOf(""); private set
     var totals by mutableStateOf(TrafficTotals("", "", "", "")); private set
 
@@ -134,6 +152,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         form.verbose = Settings.verbose(ctx)
         form.autoUpdate = Settings.autoUpdate(ctx)
         form.wifiOnly = Settings.updateWifiOnly(ctx)
+        batteryMode = Settings.batteryMode(ctx)
+        PowerSave.active = Settings.batterySaving(ctx)
+    }
+
+    /** Battery saving mode: "auto", "on" or "off"; applied immediately (no restart needed). */
+    fun setBatteryMode(mode: String) {
+        Settings.setBatteryMode(ctx, mode)
+        batteryMode = Settings.batteryMode(ctx)
+        PowerSave.active = Settings.batterySaving(ctx)
     }
 
     fun newSecret() {
@@ -443,7 +470,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     applyStats(stats)
                     log?.let { logText = it }
                 }
-                delay(1000)
+                // Battery saving: poll less often (the loop is already cancelled while the app is hidden).
+                delay(if (Settings.batterySaving(ctx)) 3000L else 1000L)
             }
         }
     }
@@ -473,8 +501,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             downRate = null
             upRate = null
             diagLine = str(R.string.diag_off)
+            routesActive = RouteCounts.EMPTY
+            routesTotal = RouteCounts.EMPTY
+            dcRoutes = emptyList()
             return
         }
+        routesActive = RouteCounts.of(st.optJSONObject("routes_active"))
+        routesTotal = RouteCounts.of(st.optJSONObject("routes_total"))
+        val dcObj = st.optJSONObject("dc_routes")
+        dcRoutes = if (dcObj == null) emptyList() else dcObj.keys().asSequence()
+            .mapNotNull { k ->
+                val n = k.toIntOrNull() ?: return@mapNotNull null
+                val r = dcObj.optJSONObject(k) ?: return@mapNotNull null
+                DcRoute(n, r.optString("method"), r.optInt("ms", -1))
+            }.sortedBy { it.dc }.toList()
         val now = System.nanoTime()
         val down = st.optLong("down")
         val up = st.optLong("up")
@@ -485,7 +525,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val uRate = maxOf(0L, up - lastUp) / dt
                 downRate = fmtRate(dRate)
                 upRate = fmtRate(uRate)
-                history.add(dRate.toFloat())
+                // The sparkline only needs a point when something changed (idle stays flat).
+                if (!(PowerSave.active && dRate == 0.0 && history.isNotEmpty() && history.last() == 0f)) {
+                    history.add(dRate.toFloat())
+                }
                 while (history.size > 60) history.removeAt(0)
             }
         }

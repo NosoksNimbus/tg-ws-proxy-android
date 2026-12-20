@@ -17,6 +17,7 @@ object Settings {
 
     private const val SETTINGS_VERSION = 1
     private val AppThemeKeys = listOf("glass", "gta", "amoled", "light")
+    private val BatteryModes = listOf("auto", "on", "off")
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences("proxy", Context.MODE_PRIVATE)
@@ -80,6 +81,23 @@ object Settings {
     fun setH2Media(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("h2_media", v).apply()
     fun tlsFragment(ctx: Context): Boolean = prefs(ctx).getBoolean("tls_fragment", false)
     fun setTlsFragment(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("tls_fragment", v).apply()
+
+    /** Battery saving mode: "auto" (follow Android Battery Saver), "on" or "off". */
+    fun batteryMode(ctx: Context): String =
+        BatteryModes.firstOrNull { it == prefs(ctx).getString("battery_mode", "auto") } ?: "auto"
+    fun setBatteryMode(ctx: Context, v: String) =
+        prefs(ctx).edit().putString("battery_mode", if (v in BatteryModes) v else "auto").apply()
+
+    /** True when saving mode is effective right now (explicitly on, or auto + Android Battery Saver). */
+    fun batterySaving(ctx: Context): Boolean = when (batteryMode(ctx)) {
+        "on" -> true
+        "off" -> false
+        else -> try {
+            (ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun cfWorker(ctx: Context): String = prefs(ctx).getString("cf_worker", "") ?: ""
     fun autostart(ctx: Context): Boolean = prefs(ctx).getBoolean("autostart", false)
@@ -182,6 +200,7 @@ object Settings {
         .put("h2_media", h2Media(ctx))
         .put("tls_fragment", tlsFragment(ctx))
         .put("theme", theme(ctx))
+        .put("battery_mode", batteryMode(ctx))
         .toString(2)
 
     /** Validates and applies exported settings. Returns null on success or an error text. */
@@ -214,6 +233,8 @@ object Settings {
         val fakeTls = o.optString("fake_tls", fakeTls(ctx)).trim().lowercase()
         if (fakeTls.isNotEmpty() && !domain.matches(fakeTls)) return "bad fake_tls"
         val theme = AppThemeKeys.firstOrNull { it == o.optString("theme", theme(ctx)) } ?: theme(ctx)
+        // Missing key = auto; an unknown value is ignored (keeps the current mode).
+        val battery = BatteryModes.firstOrNull { it == o.optString("battery_mode", "auto") } ?: batteryMode(ctx)
 
         prefs(ctx).edit()
             .putInt("port", port)
@@ -224,6 +245,7 @@ object Settings {
             .putBoolean("h2_media", o.optBoolean("h2_media", h2Media(ctx)))
             .putBoolean("tls_fragment", o.optBoolean("tls_fragment", tlsFragment(ctx)))
             .putString("theme", theme)
+            .putString("battery_mode", battery)
             .putInt("settings_ver", SETTINGS_VERSION)
             .putBoolean("cfproxy", o.optBoolean("cfproxy", cfproxy(ctx)))
             .putInt("pool_mobile", pm)
