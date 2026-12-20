@@ -19,6 +19,14 @@ use crate::ws::{self, Stream, WsConn, WsError};
 
 type Key = (u32, bool, bool); // (dc, media, test)
 
+/// A bridged session with no traffic in either direction for this long is closed.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
+/// Concurrent accepted client connections; the rest are closed immediately.
+const MAX_CLIENTS: usize = 512;
+/// The whole PROXY protocol header must arrive within this time.
+const PROXY_HEADER_TIMEOUT: Duration = Duration::from_secs(10);
+/// Upper bound of the Fake-TLS accept phase, which includes relaying probes to the masking site.
+const FAKE_TLS_ACCEPT_TIMEOUT: Duration = Duration::from_secs(120);
 const POOL_MAX_AGE: Duration = Duration::from_secs(60);
 const TCP_BACKOFF_INITIAL: u64 = 30;
 const TCP_BACKOFF_MAX: u64 = 3600;
@@ -39,6 +47,8 @@ pub struct Shared {
     pool_size: AtomicUsize,
     pool: Mutex<PoolInner>,
     epoch: watch::Sender<u64>,
+    /// Bumped by reset_pools: connects started before it must not insert their sockets.
+    generation: AtomicU64,
     tcp_backoff: Mutex<HashMap<String, (u32, Instant)>>,
     cf_current: Mutex<HashMap<u32, String>>,
     cf_pool: Mutex<Vec<String>>,
@@ -83,6 +93,7 @@ impl Shared {
             cfg,
             pool: Mutex::new(PoolInner::default()),
             epoch,
+            generation: AtomicU64::new(0),
             tcp_backoff: Mutex::new(HashMap::new()),
             cf_current: Mutex::new(HashMap::new()),
             cf_pool: Mutex::new(Vec::new()),
@@ -212,8 +223,8 @@ impl Shared {
         let mut hit = None;
         if let Ok(mut p) = self.wpool.lock() {
             if let Some(q) = p.idle.get_mut(&dc) {
-                while let Some((c, t)) = q.pop_front() {
-                    if t.elapsed() < WPOOL_MAX_AGE {
+                while let Some((mut c, t)) = q.pop_front() {
+                    if t.elapsed() < WPOOL_MAX_AGE && c.is_alive() {
                         hit = Some(c);
                         break;
                     }
@@ -245,9 +256,13 @@ impl Shared {
         }
         let sh = self.clone();
         let dst = dst.to_string();
+        let gen = self.generation.load(Relaxed);
         tokio::spawn(async move {
             let r = tokio::time::timeout(Duration::from_secs(20), sh.worker_connect(dc, &dst)).await.ok().flatten();
             if let Ok(mut p) = sh.wpool.lock() {
+                if sh.generation.load(Relaxed) != gen {
+                    return; // network changed meanwhile: the socket belongs to the old network
+                }
                 if let Some(n) = p.pending.get_mut(&dc) {
                     *n = n.saturating_sub(1);
                 }
@@ -377,8 +392,8 @@ impl Shared {
         let mut found = None;
         if let Ok(mut p) = self.pool.lock() {
             if let Some(q) = p.idle.get_mut(&key) {
-                while let Some((c, t)) = q.pop_front() {
-                    if t.elapsed() < POOL_MAX_AGE {
+                while let Some((mut c, t)) = q.pop_front() {
+                    if t.elapsed() < POOL_MAX_AGE && c.is_alive() {
                         found = Some(c);
                         break;
                     }
@@ -412,6 +427,7 @@ impl Shared {
             *p.pending.entry(key).or_insert(0) += need;
             need
         };
+        let gen = self.generation.load(Relaxed);
         for _ in 0..need {
             let sh = self.clone();
             let ip = ip.clone();
@@ -420,6 +436,9 @@ impl Shared {
                 let r = sh.connect_one(&ip, &ws_domains(key.0, key.1), path).await;
                 let target = sh.pool_size.load(Relaxed);
                 if let Ok(mut p) = sh.pool.lock() {
+                    if sh.generation.load(Relaxed) != gen {
+                        return; // network changed meanwhile: drop the old-network socket
+                    }
                     if let Some(n) = p.pending.get_mut(&key) {
                         *n = n.saturating_sub(1);
                     }
@@ -452,14 +471,19 @@ impl Shared {
     }
 
     fn reset_pools(&self) {
+        // invalidate connects that are still in flight (checked under the pool locks)
+        self.generation.fetch_add(1, Relaxed);
         if let Ok(mut p) = self.pool.lock() {
             p.idle.clear();
             p.backoff.clear();
+            p.pending.clear();
         }
         if let Ok(mut p) = self.wpool.lock() {
             p.idle.clear();
             p.backoff.clear();
+            p.pending.clear();
         }
+        self.h2.reset();
         if let Ok(mut t) = self.tcp_backoff.lock() {
             t.clear();
         }
@@ -598,6 +622,7 @@ async fn tcp_up(sh: &Arc<Shared>, label: &str, dst: &str) -> Option<TcpStream> {
     match r {
         Ok(Ok(s)) => {
             let _ = s.set_nodelay(true);
+            enable_keepalive(&s);
             if let Ok(mut m) = sh.tcp_backoff.lock() {
                 m.remove(&key);
             }
@@ -632,30 +657,37 @@ impl Drop for ActiveGuard {
     }
 }
 
+/// PROXY protocol v1: "PROXY TCP4 src dst sport dport\r\n" (max 107 bytes). The caller bounds the
+/// total time, not each byte.
+async fn read_proxy_header(sock: &mut TcpStream) -> Result<(), &'static str> {
+    let mut line = Vec::with_capacity(108);
+    loop {
+        let mut b = [0u8; 1];
+        sock.read_exact(&mut b).await.map_err(|_| "client closed during PROXY protocol header")?;
+        line.push(b[0]);
+        if line.ends_with(b"\r\n") {
+            break;
+        }
+        if line.len() > 107 {
+            return Err("invalid PROXY protocol header");
+        }
+    }
+    if line.starts_with(b"PROXY ") { Ok(()) } else { Err("missing PROXY protocol header") }
+}
+
 async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
     let _g = ActiveGuard::new();
     let _ = sock.set_nodelay(true);
+    enable_keepalive(&sock);
 
     if sh.cfg.proxy_protocol {
-        // PROXY protocol v1: "PROXY TCP4 src dst sport dport\r\n" (max 107 bytes)
-        let mut line = Vec::with_capacity(108);
-        loop {
-            let mut b = [0u8; 1];
-            match timeout(Duration::from_secs(10), sock.read_exact(&mut b)).await {
-                Ok(Ok(_)) => line.push(b[0]),
-                _ => return,
-            }
-            if line.ends_with(b"\r\n") {
-                break;
-            }
-            if line.len() > 107 {
-                lwarn!("[{label}] invalid PROXY protocol header");
+        match timeout(PROXY_HEADER_TIMEOUT, read_proxy_header(&mut sock)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(why)) => {
+                lwarn!("[{label}] {why}");
                 return;
             }
-        }
-        if !line.starts_with(b"PROXY ") {
-            lwarn!("[{label}] missing PROXY protocol header");
-            return;
+            Err(_) => return,
         }
     }
 
@@ -671,12 +703,17 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
                 return;
             }
         }
-        match crate::fake_tls::accept(sock, first[0], &sh.cfg.secret, &sh.cfg.fake_tls_domain, &label).await {
-            crate::fake_tls::Accepted::Tls(init, st) => {
+        let acc = timeout(FAKE_TLS_ACCEPT_TIMEOUT, crate::fake_tls::accept(sock, first[0], &sh.cfg.secret, &sh.cfg.fake_tls_domain, &label)).await;
+        match acc {
+            Ok(crate::fake_tls::Accepted::Tls(init, st)) => {
                 hs = init;
                 client = Box::new(st);
             }
-            crate::fake_tls::Accepted::Done => return,
+            Ok(crate::fake_tls::Accepted::Done) => return,
+            Err(_) => {
+                ldebug!("[{label}] fake-TLS accept/mask relay timed out");
+                return;
+            }
         }
     } else {
         match timeout(Duration::from_secs(10), sock.read_exact(&mut hs)).await {
@@ -716,6 +753,11 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
         linfo!("[{label}] test DC{dc} -> DC{}", dc - 10000);
         dc -= 10000;
     }
+    let Some(dc_idx) = dc_index(dc, h.media) else {
+        stats::inc(&stats::BAD);
+        lwarn!("[{label}] rejected: DC number {dc} out of range");
+        return;
+    };
     let proto = if h.tag == obf::TAG_ABRIDGED {
         PROTO_ABRIDGED
     } else if h.tag == obf::TAG_INTERMEDIATE {
@@ -724,20 +766,23 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
         PROTO_PADDED
     };
     let media = h.media;
-    let dc_idx: i16 = if media { -(dc as i16) } else { dc as i16 };
     let relay_init = obf::generate_relay_init(h.tag, dc_idx);
     let ctx = obf::build_ctx(&h.prekey_iv, &sh.cfg.secret, &relay_init);
     let tag = if media { " media" } else { "" };
     ldebug!("[{label}] handshake ok: DC{dc}{tag} proto=0x{proto:08X}");
 
     // 1) direct WebSocket from the pool
-    if let Some(conn) = sh.pool_get((dc, media, is_test)) {
-        if conn.w.send(&relay_init).await.is_ok() {
+    // a pooled socket that fails on the first send is dropped and the next one is tried
+    for _ in 0..4 {
+        let Some(conn) = sh.pool_get((dc, media, is_test)) else { break };
+        let sent = timeout(WORKER_INIT_TIMEOUT, conn.w.send(&relay_init)).await;
+        if matches!(sent, Ok(Ok(()))) {
             linfo!("[{label}] DC{dc}{tag} -> WS pool hit");
             stats::inc(&stats::WS);
             bridge_ws(sock, conn, ctx, Some(MsgSplitter::new(proto)), &label, dc, media).await;
             return;
         }
+        ldebug!("[{label}] DC{dc}{tag} pooled socket was dead, trying the next one");
     }
 
     // 2) fallbacks
@@ -778,7 +823,6 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
                 .map(|s| (Upstream::Tcp(s), &stats::TCP)),
         };
         let Some((up, counter)) = up else { continue };
-        sh.note_ok(dc, m);
         match up {
             Upstream::Ws { conn, splitter } => {
                 let sent = tokio::time::timeout(WORKER_INIT_TIMEOUT, conn.w.send(&relay_init)).await;
@@ -787,6 +831,7 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
                     conn.w.close().await;
                     continue;
                 }
+                sh.note_ok(dc, m);
                 stats::inc(counter);
                 let sp = if splitter { Some(MsgSplitter::new(proto)) } else { None };
                 bridge_ws(sock, conn, ctx, sp, &label, dc, media).await;
@@ -795,6 +840,7 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
                 if s.write_all(&relay_init).await.is_err() {
                     continue;
                 }
+                sh.note_ok(dc, m);
                 stats::inc(counter);
                 bridge_tcp(sock, s, ctx, &label).await;
             }
@@ -803,6 +849,22 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
         return;
     }
     lwarn!("[{label}] DC{dc}{tag} no fallback available");
+}
+
+/// Resolves once nothing has been marked in `last` (ms since `start`) for IDLE_TIMEOUT.
+async fn idle_watch(start: Instant, last: Arc<AtomicU64>) {
+    let limit = IDLE_TIMEOUT.as_millis() as u64;
+    loop {
+        let idle = (start.elapsed().as_millis() as u64).saturating_sub(last.load(Relaxed));
+        if idle >= limit {
+            return;
+        }
+        sleep(Duration::from_millis(limit - idle)).await;
+    }
+}
+
+fn mark_active(start: Instant, last: &AtomicU64) {
+    last.store(start.elapsed().as_millis() as u64, Relaxed);
 }
 
 async fn bridge_ws(
@@ -818,6 +880,8 @@ async fn bridge_ws(
     let up_bytes = Arc::new(AtomicU64::new(0));
     let down_bytes = Arc::new(AtomicU64::new(0));
     let (ub, db) = (up_bytes.clone(), down_bytes.clone());
+    let last = Arc::new(AtomicU64::new(0));
+    let (last_up, last_down, last_watch) = (last.clone(), last.clone(), last);
 
     let up = async move {
         let mut buf = vec![0u8; 65536];
@@ -836,6 +900,7 @@ async fn bridge_ws(
             };
             stats::add(&stats::UP, n as u64);
             ub.fetch_add(n as u64, Relaxed);
+            mark_active(started, &last_up);
             let mut plain = buf[..n].to_vec();
             clt_dec.apply(&mut plain);
             let mut chunk = plain.clone();
@@ -859,6 +924,7 @@ async fn bridge_ws(
                     let n = data.len() as u64;
                     stats::add(&stats::DOWN, n);
                     db.fetch_add(n, Relaxed);
+                    mark_active(started, &last_down);
                     tg_dec.apply(&mut data);
                     clt_enc.apply(&mut data);
                     if cw.write_all(&data).await.is_err() {
@@ -869,7 +935,11 @@ async fn bridge_ws(
             }
         }
     };
-    tokio::select! { _ = up => {}, _ = down => {} }
+    tokio::select! {
+        _ = up => {},
+        _ = down => {},
+        _ = idle_watch(started, last_watch) => ldebug!("[{label}] WS session idle timeout"),
+    }
     ww.close().await;
     linfo!(
         "[{label}] DC{dc}{} WS session closed: ^{} v{} in {:.1}s",
@@ -884,6 +954,9 @@ async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &s
     let (mut cr, mut cw) = tokio::io::split(client);
     let (mut rr, mut rw) = remote.into_split();
     let CryptoCtx { mut clt_dec, mut clt_enc, mut tg_enc, mut tg_dec } = ctx;
+    let started = Instant::now();
+    let last = Arc::new(AtomicU64::new(0));
+    let (last_up, last_down, last_watch) = (last.clone(), last.clone(), last);
     let up = async move {
         let mut buf = vec![0u8; 65536];
         loop {
@@ -891,6 +964,7 @@ async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &s
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     stats::add(&stats::UP, n as u64);
+                    mark_active(started, &last_up);
                     clt_dec.apply(&mut buf[..n]);
                     tg_enc.apply(&mut buf[..n]);
                     if rw.write_all(&buf[..n]).await.is_err() {
@@ -907,6 +981,7 @@ async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &s
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     stats::add(&stats::DOWN, n as u64);
+                    mark_active(started, &last_down);
                     tg_dec.apply(&mut buf[..n]);
                     clt_enc.apply(&mut buf[..n]);
                     if cw.write_all(&buf[..n]).await.is_err() {
@@ -916,7 +991,11 @@ async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &s
             }
         }
     };
-    tokio::select! { _ = up => {}, _ = down => {} }
+    tokio::select! {
+        _ = up => {},
+        _ = down => {},
+        _ = idle_watch(started, last_watch) => ldebug!("[{label}] TCP session idle timeout"),
+    }
     ldebug!("[{label}] TCP session closed");
 }
 
@@ -937,12 +1016,16 @@ struct Running {
     rt: Runtime,
     sh: Arc<Shared>,
     stop: watch::Sender<bool>,
+    cfg_json: String,
+    /// Signalled once the accept loop has dropped the listener.
+    closed: std::sync::mpsc::Receiver<()>,
 }
 
 static CORE: Mutex<Option<Running>> = Mutex::new(None);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
-async fn accept_loop(listener: TcpListener, sh: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+async fn accept_loop(listener: TcpListener, sh: Arc<Shared>, mut stop: watch::Receiver<bool>, closed: std::sync::mpsc::Sender<()>) {
+    let slots = Arc::new(tokio::sync::Semaphore::new(MAX_CLIENTS));
     let mut tick = tokio::time::interval(Duration::from_secs(15));
     loop {
         tokio::select! {
@@ -953,10 +1036,15 @@ async fn accept_loop(listener: TcpListener, sh: Arc<Shared>, mut stop: watch::Re
             }
             r = listener.accept() => match r {
                 Ok((s, peer)) => {
+                    let Ok(permit) = slots.clone().try_acquire_owned() else {
+                        ldebug!("connection from {peer} refused: {MAX_CLIENTS} clients already connected");
+                        continue;
+                    };
                     let sh2 = sh.clone();
                     let label = format!("{}:{}", peer.ip(), peer.port());
                     let mut ep = sh.epoch.subscribe();
                     tokio::spawn(async move {
+                        let _permit = permit;
                         tokio::select! {
                             _ = run_client(sh2, s, label.clone()) => {}
                             _ = ep.changed() => ldebug!("[{label}] dropped (network changed)"),
@@ -970,6 +1058,8 @@ async fn accept_loop(listener: TcpListener, sh: Arc<Shared>, mut stop: watch::Re
             }
         }
     }
+    drop(listener);
+    let _ = closed.send(());
 }
 
 pub fn start(cfg_json: &str) -> String {
@@ -977,8 +1067,15 @@ pub fn start(cfg_json: &str) -> String {
         Ok(g) => g,
         Err(p) => p.into_inner(),
     };
-    if guard.is_some() && RUNNING.load(Relaxed) {
-        return String::new();
+    if let Some(cur) = guard.take() {
+        if cur.cfg_json == cfg_json {
+            *guard = Some(cur);
+            return String::new(); // same config: already running, nothing to do
+        }
+        // different config: restart with it rather than silently ignoring the new settings
+        linfo!("start() with a new config while running: restarting");
+        RUNNING.store(false, Relaxed);
+        shutdown(cur);
     }
     let cfg = match config::parse(cfg_json) {
         Ok(c) => c,
@@ -1016,6 +1113,7 @@ pub fn start(cfg_json: &str) -> String {
 
     let sh = Shared::new(cfg);
     let (stop_tx, stop_rx) = watch::channel(false);
+    let (closed_tx, closed_rx) = std::sync::mpsc::channel();
     {
         let _enter = rt.enter();
         let l = match TcpListener::from_std(listener) {
@@ -1046,11 +1144,11 @@ pub fn start(cfg_json: &str) -> String {
                     None => lwarn!("Fake TLS profile unavailable, ServerHello uses random record sizes"),
                 }
             }
-            accept_loop(l, shl, stop_rx).await;
+            accept_loop(l, shl, stop_rx, closed_tx).await;
         });
     }
     RUNNING.store(true, Relaxed);
-    *guard = Some(Running { rt, sh, stop: stop_tx });
+    *guard = Some(Running { rt, sh, stop: stop_tx, cfg_json: cfg_json.to_string(), closed: closed_rx });
     String::new()
 }
 
@@ -1064,10 +1162,17 @@ pub fn stop() {
     };
     RUNNING.store(false, Relaxed);
     if let Some(r) = r {
-        let _ = r.stop.send(true);
-        r.rt.shutdown_timeout(Duration::from_secs(2));
-        linfo!("Proxy stopped");
+        shutdown(r);
     }
+}
+
+/// Stops the accept loop, waits until the listener is really closed (so an immediate start() can
+/// bind the same port), then tears the runtime down.
+fn shutdown(r: Running) {
+    let _ = r.stop.send(true);
+    let _ = r.closed.recv_timeout(Duration::from_secs(3));
+    r.rt.shutdown_timeout(Duration::from_secs(2));
+    linfo!("Proxy stopped");
 }
 
 pub fn is_running() -> bool {
@@ -1105,4 +1210,29 @@ pub fn set_tuning(pool: usize) {
         sh.drop_stale();
         sh.warmup();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg(port: u16, extra: &str) -> String {
+        format!("{{\"host\":\"127.0.0.1\",\"port\":{port},\"secret\":\"00112233445566778899aabbccddeeff\",\"cfproxy\":false{extra}}}")
+    }
+
+    #[test]
+    fn lifecycle_restart_and_rebind() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        assert_eq!(start(&cfg(port, "")), "");
+        assert!(is_running());
+        assert_eq!(start(&cfg(port, "")), "", "same config is a no-op");
+        // new config while running: restart on the same port must not hit "address in use"
+        assert_eq!(start(&cfg(port, ",\"verbose\":true")), "");
+        stop();
+        assert!(!is_running());
+        // listener is really closed once stop() returned
+        assert_eq!(start(&cfg(port, "")), "");
+        stop();
+        assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    }
 }

@@ -12,7 +12,7 @@ const HELP: &str = "\
   --log-max-mb MB           max log file size before rotation (default 5)
   --log-backups N           rotated log files to keep (default 1)
   --buf-kb KB               accepted for compatibility, ignored
-  --pool-size N             WebSocket pool size per DC (default 4, 0 = no direct WS)
+  --pool-size N             WebSocket pool size per DC (default 8, range 1-64)
   --cfproxy-domain DOMAIN   own Cloudflare-proxied domain, repeatable
   --cfproxy-worker-domain D own Cloudflare Worker domain, repeatable
   --no-h2                   disable the HTTP/2 media lane
@@ -34,7 +34,7 @@ fn main() {
     let mut port = 1443u64;
     let mut secret = String::new();
     let (mut dc, mut workers, mut domains) = (Vec::<String>::new(), Vec::<String>::new(), Vec::<String>::new());
-    let (mut cf, mut pool, mut verbose, mut h2) = (true, 4u64, false, true);
+    let (mut cf, mut pool, mut verbose, mut h2) = (true, 8u64, false, true);
     let (mut fake, mut log_file) = (String::new(), String::new());
     let (mut log_mb, mut log_backups) = (5.0f64, 1u32);
     let (mut no_secure, mut test_dc, mut pp, mut frag) = (false, false, false, false);

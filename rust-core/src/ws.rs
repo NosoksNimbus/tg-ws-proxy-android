@@ -82,7 +82,9 @@ impl AsyncWrite for FragTcp {
     }
 }
 
-const MAX_MESSAGE: u64 = 16 * 1024 * 1024;
+const MAX_MESSAGE: u64 = 4 * 1024 * 1024;
+/// Cap of an https_get response body.
+const MAX_HTTP_BODY: usize = 1024 * 1024;
 
 /// Short human-readable failure ("timeout", "HTTP 403 ...", OS error text).
 #[derive(Debug, Clone)]
@@ -189,29 +191,52 @@ pub async fn https_get(host: &str, path: &str, tmo: Duration) -> Result<String, 
         let req = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: tg-ws-proxy\r\nConnection: close\r\n\r\n");
         tls.write_all(req.as_bytes()).await.map_err(WsError::io)?;
         let mut raw = Vec::new();
-        tls.read_to_end(&mut raw).await.map_err(WsError::io)?;
-        let text = String::from_utf8_lossy(&raw).to_string();
-        let (head, body) = text.split_once("\r\n\r\n").ok_or_else(|| WsError("bad response".into()))?;
-        if !head.starts_with("HTTP/1.1 200") {
-            return Err(WsError(format!("HTTP {}", head.lines().next().unwrap_or(""))));
-        }
-        // chunked transfer: de-chunk simply
-        if head.to_ascii_lowercase().contains("transfer-encoding: chunked") {
-            let mut out = String::new();
-            let mut rest = body;
-            while let Some((len_line, after)) = rest.split_once("\r\n") {
-                let n = usize::from_str_radix(len_line.trim(), 16).unwrap_or(0);
-                if n == 0 || after.len() < n {
-                    break;
-                }
-                out.push_str(&after[..n]);
-                rest = after[n..].trim_start_matches("\r\n");
-            }
-            return Ok(out);
-        }
-        Ok(body.to_string())
+        (&mut tls).take((MAX_HTTP_BODY + 64 * 1024) as u64).read_to_end(&mut raw).await.map_err(WsError::io)?;
+        parse_http_response(&raw, MAX_HTTP_BODY)
     };
     timeout(tmo, run).await.unwrap_or(Err(WsError::timeout()))
+}
+
+/// Parses a complete HTTP/1.1 response: 200 only, de-chunks if needed, caps the body at `max`.
+fn parse_http_response(raw: &[u8], max: usize) -> Result<String, WsError> {
+    let pos = raw.windows(4).position(|w| w == b"\r\n\r\n").ok_or_else(|| WsError("bad response".into()))?;
+    let (head, body) = (&raw[..pos], &raw[pos + 4..]);
+    let head_text = String::from_utf8_lossy(head);
+    if !head_text.starts_with("HTTP/1.1 200") {
+        return Err(WsError(format!("HTTP {}", head_text.lines().next().unwrap_or(""))));
+    }
+    let body = if head_text.to_ascii_lowercase().contains("transfer-encoding: chunked") {
+        dechunk(body, max)?
+    } else if body.len() > max {
+        return Err(WsError("response too large".into()));
+    } else {
+        body.to_vec()
+    };
+    Ok(String::from_utf8_lossy(&body).into_owned())
+}
+
+/// De-chunks a chunked body (chunk extensions ignored, trailers ignored). Pure, works on bytes.
+fn dechunk(mut rest: &[u8], max: usize) -> Result<Vec<u8>, WsError> {
+    let mut out = Vec::new();
+    loop {
+        let eol = rest.windows(2).position(|w| w == b"\r\n").ok_or_else(|| WsError("bad chunked body".into()))?;
+        let line = &rest[..eol];
+        let size = line.split(|&b| b == b';').next().unwrap_or(&[]);
+        let size = std::str::from_utf8(size).map_err(|_| WsError("bad chunk size".into()))?.trim();
+        let n = usize::from_str_radix(size, 16).map_err(|_| WsError("bad chunk size".into()))?;
+        let after = &rest[eol + 2..];
+        if n == 0 {
+            return Ok(out);
+        }
+        if n > max || out.len() + n > max {
+            return Err(WsError("response too large".into()));
+        }
+        if after.len() < n {
+            return Err(WsError("truncated chunked body".into()));
+        }
+        out.extend_from_slice(&after[..n]);
+        rest = after[n..].strip_prefix(b"\r\n").unwrap_or(&after[n..]);
+    }
 }
 
 // ---- connection -------------------------------------------------------------------------------
@@ -240,6 +265,7 @@ pub async fn connect(
         let port = if secure { 443 } else { 80 };
         let tcp = TcpStream::connect((host, port)).await.map_err(WsError::io)?;
         let _ = tcp.set_nodelay(true);
+        crate::util::enable_keepalive(&tcp);
         let mut stream: Stream = if secure {
             let name = sni.unwrap_or(domain).to_string();
             let sn = ServerName::try_from(name).map_err(|e| WsError(format!("bad server name: {e}")))?;
@@ -326,7 +352,23 @@ impl WsWriter {
     }
 }
 
+impl WsConn {
+    /// False when the peer already closed/reset the socket or sent anything while it sat idle.
+    pub fn is_alive(&mut self) -> bool {
+        self.r.is_alive()
+    }
+}
+
 impl WsReader {
+    /// Non-blocking liveness probe of an idle socket: pending read = healthy; EOF, error or
+    /// unexpected data (ping/close frame; the bytes are consumed, so the socket must be dropped) = dead.
+    fn is_alive(&mut self) -> bool {
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        let mut b = [0u8; 1];
+        let mut rb = tokio::io::ReadBuf::new(&mut b);
+        matches!(Pin::new(&mut self.r).poll_read(&mut cx, &mut rb), Poll::Pending)
+    }
+
     async fn read_frame(&mut self) -> std::io::Result<(u8, Vec<u8>, bool)> {
         let mut h = [0u8; 2];
         self.r.read_exact(&mut h).await?;
@@ -350,8 +392,15 @@ impl WsReader {
         if masked {
             self.r.read_exact(&mut mask).await?;
         }
-        let mut payload = vec![0u8; len as usize];
-        self.r.read_exact(&mut payload).await?;
+        if op >= 0x8 && len > 125 {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "control frame too large"));
+        }
+        // grow as data really arrives instead of trusting the length header for an allocation
+        let mut payload = Vec::new();
+        let got = (&mut self.r).take(len).read_to_end(&mut payload).await?;
+        if got as u64 != len {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
         if masked {
             mask_in_place(&mut payload, mask);
         }
@@ -444,5 +493,66 @@ mod frag_tests {
         let mut f = FragTcp::new(TcpStream::connect(addr).await.unwrap());
         f.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
         assert_eq!(srv.await.unwrap(), 18);
+    }
+}
+
+#[cfg(test)]
+mod http_tests {
+    use super::*;
+
+    fn resp(head_extra: &str, body: &[u8]) -> Vec<u8> {
+        let mut v = format!("HTTP/1.1 200 OK\r\n{head_extra}\r\n").into_bytes();
+        v.extend_from_slice(body);
+        v
+    }
+
+    #[test]
+    fn plain_and_status() {
+        assert_eq!(parse_http_response(&resp("", b"hello"), 100).unwrap(), "hello");
+        assert!(parse_http_response(b"HTTP/1.1 404 NF\r\n\r\nx", 100).is_err());
+        assert!(parse_http_response(&resp("", &[b'a'; 11]), 10).is_err());
+    }
+
+    #[test]
+    fn chunked_with_extensions_and_multibyte() {
+        let body = "5;ext=1\r\nhello\r\n3\r\n\u{e9}!\r\n0\r\n\r\n";
+        let r = resp("Transfer-Encoding: chunked\r\n", body.as_bytes());
+        assert_eq!(parse_http_response(&r, 100).unwrap(), "hello\u{e9}!");
+        // a chunk boundary inside a multi-byte char must not panic
+        let mut b = b"2\r\n".to_vec();
+        b.extend_from_slice(&"\u{e9}".as_bytes()[..1]);
+        b.push(b'x');
+        b.extend_from_slice(b"\r\n0\r\n\r\n");
+        assert!(dechunk(&b, 100).is_ok());
+    }
+
+    #[test]
+    fn chunked_errors_and_cap() {
+        assert!(dechunk(b"zz\r\nabc\r\n", 100).is_err());
+        assert!(dechunk(b"5\r\nab", 100).is_err());
+        assert!(dechunk(b"4\r\nabcd\r\n4\r\nabcd\r\n0\r\n\r\n", 6).is_err());
+        assert!(dechunk(b"ffffffffffffffff\r\n", 100).is_err());
+    }
+}
+
+#[cfg(test)]
+mod alive_tests {
+    use super::*;
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn idle_socket_liveness() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        let c = TcpStream::connect(addr).await.unwrap();
+        let (srv, _) = l.accept().await.unwrap();
+        let stream: Stream = Box::new(c);
+        let (r, w) = tokio::io::split(stream);
+        let w = WsWriter { inner: Arc::new(Mutex::new(w)) };
+        let mut conn = WsConn { r: WsReader { r, w: w.clone() }, w };
+        assert!(conn.is_alive());
+        drop(srv);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!conn.is_alive());
     }
 }

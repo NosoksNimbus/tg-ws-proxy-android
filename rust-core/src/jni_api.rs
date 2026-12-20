@@ -6,7 +6,14 @@ use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 
 fn to_jstring(env: &mut JNIEnv, s: &str) -> jstring {
-    env.new_string(s).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
+    match env.new_string(s) {
+        Ok(j) => j.into_raw(),
+        Err(_) => {
+            // a failed allocation leaves a pending Java exception: clear it and hand back ""
+            let _ = env.exception_clear();
+            env.new_string("").map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
+        }
+    }
 }
 
 fn arg(env: &mut JNIEnv, s: &JString) -> String {
@@ -53,12 +60,14 @@ pub extern "system" fn Java_org_flowseal_tgwsproxy_RustEngine_nSetTuning(_env: J
 
 #[no_mangle]
 pub extern "system" fn Java_org_flowseal_tgwsproxy_RustEngine_nStats(mut env: JNIEnv, _this: JObject) -> jstring {
-    to_jstring(&mut env, &crate::stats::json())
+    let r = guarded("{}".to_string(), crate::stats::json);
+    to_jstring(&mut env, &r)
 }
 
 #[no_mangle]
 pub extern "system" fn Java_org_flowseal_tgwsproxy_RustEngine_nLogs(mut env: JNIEnv, _this: JObject) -> jstring {
-    to_jstring(&mut env, &crate::logbuf::dump())
+    let r = guarded(String::new(), crate::logbuf::dump);
+    to_jstring(&mut env, &r)
 }
 
 #[no_mangle]
@@ -72,5 +81,6 @@ pub extern "system" fn Java_org_flowseal_tgwsproxy_RustEngine_nDiagnose(
 
 #[no_mangle]
 pub extern "system" fn Java_org_flowseal_tgwsproxy_RustEngine_nVersion(mut env: JNIEnv, _this: JObject) -> jstring {
-    to_jstring(&mut env, env!("CARGO_PKG_VERSION"))
+    let r = guarded(String::new(), || env!("CARGO_PKG_VERSION").to_string());
+    to_jstring(&mut env, &r)
 }

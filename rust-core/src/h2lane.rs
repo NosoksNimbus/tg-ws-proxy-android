@@ -29,13 +29,13 @@ const DOMAIN_COOLDOWN: Duration = Duration::from_secs(30);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(65);
 const SETUP_TIMEOUT: Duration = Duration::from_secs(5);
 
-struct Lane {
-    send: SendRequest<Bytes>,
-}
+/// One lane per host; the cell is shared by concurrent openers so a single connect is in flight
+/// and nobody holds a lock while it runs.
+type LaneCell = Arc<tokio::sync::OnceCell<Result<SendRequest<Bytes>, String>>>;
 
 #[derive(Default)]
 pub struct H2Pool {
-    lanes: tokio::sync::Mutex<HashMap<String, Lane>>,
+    lanes: Mutex<HashMap<String, LaneCell>>,
     failed_until: Mutex<HashMap<String, Instant>>,
     setup_retry_after: Mutex<HashMap<u32, Instant>>,
 }
@@ -76,6 +76,7 @@ impl H2Pool {
     async fn connect(host: &str) -> Result<SendRequest<Bytes>, String> {
         let tcp = TcpStream::connect((host, 443)).await.map_err(|e| e.to_string())?;
         let _ = tcp.set_nodelay(true);
+        crate::util::enable_keepalive(&tcp);
         let name = ServerName::try_from(host.to_string()).map_err(|e| e.to_string())?;
         let tls = TlsConnector::from(tls_h2()).connect(name, crate::ws::FragTcp::new(tcp)).await.map_err(|e| e.to_string())?;
         if tls.get_ref().1.alpn_protocol() != Some(b"h2") {
@@ -130,32 +131,65 @@ impl H2Pool {
             if cooling {
                 continue;
             }
-            let mut lanes = self.lanes.lock().await;
-            if let Some(l) = lanes.get(&host) {
-                let mut s = l.send.clone();
-                if futures_ready(&mut s).await {
-                    linfo!("[{label}] ROUTE DC{dc} media -> H2 host={host}");
-                    return Some(Channel { send: l.send.clone(), host });
-                }
-                lanes.remove(&host);
-            }
-            match Self::connect(&host).await {
-                Ok(send) => {
-                    linfo!("[{label}] ROUTE DC{dc} media -> H2 host={host} (new lane)");
-                    lanes.insert(host.clone(), Lane { send: send.clone() });
-                    return Some(Channel { send, host });
-                }
-                Err(e) => {
-                    stats::inc(&stats::ERRORS);
-                    if let Ok(mut m) = self.failed_until.lock() {
-                        m.insert(host.clone(), Instant::now() + DOMAIN_COOLDOWN);
+            let mut tries = 0;
+            let send = loop {
+                let cell = self.lanes.lock().unwrap_or_else(|p| p.into_inner()).entry(host.clone()).or_default().clone();
+                let mut initiated = false;
+                let res = cell
+                    .get_or_init(|| {
+                        initiated = true;
+                        Self::connect(&host)
+                    })
+                    .await;
+                let drop_cell = || {
+                    let mut l = self.lanes.lock().unwrap_or_else(|p| p.into_inner());
+                    if l.get(&host).is_some_and(|c| Arc::ptr_eq(c, &cell)) {
+                        l.remove(&host);
                     }
-                    lwarn!("[{label}] H2 preflight failed host={host}: {e}");
+                };
+                match res {
+                    Ok(send) => {
+                        let mut s = send.clone();
+                        if initiated {
+                            linfo!("[{label}] ROUTE DC{dc} media -> H2 host={host} (new lane)");
+                            break Some(s);
+                        }
+                        if futures_ready(&mut s).await {
+                            linfo!("[{label}] ROUTE DC{dc} media -> H2 host={host}");
+                            break Some(s);
+                        }
+                        drop_cell();
+                        tries += 1;
+                        if tries >= 2 {
+                            break None;
+                        }
+                    }
+                    Err(e) => {
+                        drop_cell();
+                        if initiated {
+                            stats::inc(&stats::ERRORS);
+                            if let Ok(mut m) = self.failed_until.lock() {
+                                m.insert(host.clone(), Instant::now() + DOMAIN_COOLDOWN);
+                            }
+                            lwarn!("[{label}] H2 preflight failed host={host}: {e}");
+                        }
+                        break None;
+                    }
                 }
+            };
+            if let Some(send) = send {
+                return Some(Channel { send, host });
             }
         }
         ldebug!("[{label}] H2 DC{dc} unavailable; using WS");
         None
+    }
+
+    /// Network changed: drop every lane and all failure/cooldown state.
+    pub fn reset(&self) {
+        self.lanes.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        self.failed_until.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        self.setup_retry_after.lock().unwrap_or_else(|p| p.into_inner()).clear();
     }
 
     pub fn forget(&self, host: &str) {
@@ -418,10 +452,12 @@ pub async fn bridge(client: Stream, ch: Channel, ctx: CryptoCtx, tag: [u8; 4], p
     let st = Arc::new(Mutex::new(State::default()));
     let progress = Arc::new(Mutex::new(Instant::now()));
     let delivering = Arc::new(AtomicBool::new(false));
+    // POST tasks live here so they are aborted when the bridge ends
+    let tasks = Arc::new(Mutex::new(tokio::task::JoinSet::<()>::new()));
 
     // starts one POST (original or replay) and registers it in the state
     let spawn_post = {
-        let (send, host, tx, st, progress) = (ch.send.clone(), ch.host.clone(), tx.clone(), st.clone(), progress.clone());
+        let (send, host, tx, st, progress, tasks) = (ch.send.clone(), ch.host.clone(), tx.clone(), st.clone(), progress.clone(), tasks.clone());
         Arc::new(move |body: Arc<Vec<u8>>, replay: bool, seq: Option<u64>, permit: Option<tokio::sync::OwnedSemaphorePermit>| {
             let rec = Arc::new(AtomicBool::new(false));
             let now = Instant::now();
@@ -444,7 +480,9 @@ pub async fn bridge(client: Stream, ch: Channel, ctx: CryptoCtx, tag: [u8; 4], p
                 id
             };
             let (send, host, tx, progress) = (send.clone(), host.clone(), tx.clone(), progress.clone());
-            tokio::spawn(async move {
+            let mut t = tasks.lock().unwrap_or_else(|p| p.into_inner());
+            while t.try_join_next().is_some() {} // reap finished tasks
+            t.spawn(async move {
                 let r = post(&send, &host, (*body).clone(), &rec, &progress).await;
                 drop(permit);
                 let _ = tx.send((id, r)).await;
@@ -551,6 +589,7 @@ pub async fn bridge(client: Stream, ch: Channel, ctx: CryptoCtx, tag: [u8; 4], p
     };
 
     tokio::select! { _ = upload => {}, _ = down => {}, _ = recover => {} }
+    tasks.lock().unwrap_or_else(|p| p.into_inner()).abort_all();
     let _ = cw.shutdown().await;
     ldebug!("[{label}] H2 channel closed host={}", ch.host);
 }

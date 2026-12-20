@@ -27,6 +27,40 @@ pub fn dc_default_ip(dc: u32, test: bool) -> Option<&'static str> {
     }
 }
 
+/// DC numbers a client may ask for (real DCs are 1..=5 and 203; leave generous headroom).
+pub fn valid_dc(dc: u32) -> bool {
+    (1..=1000).contains(&dc)
+}
+
+/// Signed DC index for the relay init (negative = media); None for an out-of-range DC.
+pub fn dc_index(dc: u32, media: bool) -> Option<i16> {
+    if !valid_dc(dc) {
+        return None;
+    }
+    let v = i16::try_from(dc).ok()?;
+    Some(if media { -v } else { v })
+}
+
+/// Enables SO_KEEPALIVE on a connected socket (the idle/interval timers stay at OS defaults:
+/// tokio exposes no setter for them and no new dependency is allowed). Best effort.
+pub fn enable_keepalive(s: &tokio::net::TcpStream) {
+    // Duplicate the descriptor: socket options live on the shared socket, so setting it through
+    // a short-lived TcpSocket built from the duplicate affects the original stream too.
+    #[cfg(unix)]
+    let dup = {
+        use std::os::fd::AsFd;
+        s.as_fd().try_clone_to_owned().map(std::net::TcpStream::from)
+    };
+    #[cfg(windows)]
+    let dup = {
+        use std::os::windows::io::AsSocket;
+        s.as_socket().try_clone_to_owned().map(std::net::TcpStream::from)
+    };
+    if let Ok(d) = dup {
+        let _ = tokio::net::TcpSocket::from_std_stream(d).set_keepalive(true);
+    }
+}
+
 /// Telegram DCs accept MTProto on all of these; a block on one port is often not on the others.
 pub const TG_TCP_PORTS: [u16; 3] = [443, 80, 5222];
 
@@ -312,5 +346,52 @@ impl MsgSplitter {
             }
             _ => Some(0),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dc_range() {
+        assert!(!valid_dc(0));
+        assert!(valid_dc(1) && valid_dc(5) && valid_dc(203) && valid_dc(1000));
+        assert!(!valid_dc(1001));
+        assert!(!valid_dc(32768));
+        assert!(!valid_dc(u32::MAX));
+    }
+
+    #[test]
+    fn dc_index_checks() {
+        assert_eq!(dc_index(2, false), Some(2));
+        assert_eq!(dc_index(2, true), Some(-2));
+        assert_eq!(dc_index(32768, true), None);
+        assert_eq!(dc_index(0, false), None);
+    }
+
+    #[test]
+    fn splitter_intermediate_and_abridged() {
+        // intermediate: two packets (len 8 + 4 byte header, len 4 + header) in one chunk, plus a partial
+        let mut data = Vec::new();
+        data.extend_from_slice(&8u32.to_le_bytes());
+        data.extend_from_slice(&[1u8; 8]);
+        data.extend_from_slice(&4u32.to_le_bytes());
+        data.extend_from_slice(&[2u8; 4]);
+        data.extend_from_slice(&8u32.to_le_bytes()); // partial third
+        let mut sp = MsgSplitter::new(PROTO_INTERMEDIATE);
+        let parts = sp.split(&data, &data);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].len(), 12);
+        assert_eq!(parts[1].len(), 8);
+        assert_eq!(sp.flush().len(), 1);
+
+        // abridged: 2 words = 8 bytes payload + 1 header, split across chunks
+        let mut sp = MsgSplitter::new(PROTO_ABRIDGED);
+        let mut pkt = vec![2u8];
+        pkt.extend_from_slice(&[7u8; 8]);
+        assert!(sp.split(&pkt[..5], &pkt[..5]).is_empty());
+        let parts = sp.split(&pkt[5..], &pkt[5..]);
+        assert_eq!(parts, vec![pkt.clone()]);
     }
 }
