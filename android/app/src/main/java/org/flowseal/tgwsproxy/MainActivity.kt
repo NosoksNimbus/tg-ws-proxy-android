@@ -55,6 +55,7 @@ import org.flowseal.tgwsproxy.ui.MoreScreen
 import org.flowseal.tgwsproxy.ui.NavItem
 import org.flowseal.tgwsproxy.ui.NetworkScreen
 import org.flowseal.tgwsproxy.ui.SettingsScreen
+import org.flowseal.tgwsproxy.ui.WarpScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -102,10 +103,10 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun App() {
-        val pager = rememberPagerState { 4 }
+        val pager = rememberPagerState { 5 }
         val scope = rememberCoroutineScope()
         var showHelp by rememberSaveable { mutableStateOf(!Settings.onboardingDone(this@MainActivity)) }
-        LaunchedEffect(pager.currentPage) { vm.logVisible = pager.currentPage == 3 }
+        LaunchedEffect(pager.currentPage) { vm.logVisible = pager.currentPage == 4 }
         val light = !Themes.palette.dark
         LaunchedEffect(light) {
             val bar = if (light) SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb())
@@ -126,6 +127,7 @@ class MainActivity : ComponentActivity() {
             NavItem(stringResource(R.string.tab_home), R.drawable.ic_nav_home),
             NavItem(stringResource(R.string.tab_network), R.drawable.ic_nav_network),
             NavItem(stringResource(R.string.tab_settings), R.drawable.ic_nav_settings),
+            NavItem(stringResource(R.string.tab_warp), R.drawable.ic_nav_warp),
             NavItem(stringResource(R.string.tab_more), R.drawable.ic_nav_more),
         )
 
@@ -149,6 +151,7 @@ class MainActivity : ComponentActivity() {
                         0 -> HomeScreen(vm)
                         1 -> NetworkScreen(vm)
                         2 -> SettingsScreen(vm)
+                        3 -> WarpScreen(vm)
                         else -> MoreScreen(
                             vm,
                             onExport = { export.launch("tg-ws-proxy-settings.json") },

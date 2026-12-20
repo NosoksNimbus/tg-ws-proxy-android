@@ -89,6 +89,7 @@
     <string name="tab_home">Home</string>
     <string name="tab_network">Network</string>
     <string name="tab_settings">Settings</string>
+    <string name="tab_warp">WARP</string>
     <string name="tab_more">More</string>
 
     <!-- connectivity check -->
@@ -183,7 +184,7 @@
     <string name="ob_title_4">Keep the system from stopping it</string>
     <string name="ob_text_4">So that Android does not stop the proxy in the background, turn off battery optimization for the app. The button below opens the right screen. Settings also has a "Keep the phone awake" option.</string>
     <string name="ob_title_5">Not working on mobile data?</string>
-    <string name="ob_text_5">Some operators block Telegram. Open the Network tab and tap "Check connection". If every route is red, turn on WARP: get a free config on the site below, load it in Settings → WARP and switch it on. The tunnel turns on by itself on mobile data and off on Wi-Fi.</string>
+    <string name="ob_text_5">Some operators block Telegram. Open the Network tab and tap "Check connection". If every route is red, turn on WARP: get a free config on the site below, load it on the WARP tab and switch it on. The tunnel turns on by itself on mobile data and off on Wi-Fi.</string>
     <string name="h2_media">HTTP/2 lane for media</string>
     <string name="tls_fragment">Split TLS handshake</string>
     <string name="tls_fragment_hint">Sends the start of the TLS handshake in small pieces. Try it if the proxy connects on Wi-Fi but hangs on mobile data.</string>
@@ -195,5 +196,8 @@
     <string name="warp_youtube">Route YouTube through WARP</string>
     <string name="warp_youtube_hint">YouTube apps (official and ReVanced/Vanced) go through the tunnel on any network, even with the Telegram switches off. Needs a WARP config.</string>
     <string name="check_enable_warp">Enable WARP and re-check</string>
-    <string name="check_warp_no_config">Import a WARP config in Settings → WARP, then run the check again.</string>
+    <string name="check_warp_no_config">Import a WARP config on the WARP tab, then run the check again.</string>
+    <string name="warp_howto_title">How to get a config</string>
+    <string name="warp_howto_text">1. Open the site below and get a free AmneziaWG config (for mobile networks pick the servers marked [LTE]).\n2. Download the .conf file to your phone.\n3. Tap \"Choose config file\" above and select it.\n4. Turn on the switch. The tunnel carries only Telegram clients (and YouTube if enabled); the rest of the phone is unaffected.</string>
+    <string name="warp_open_site">Open the WARP config site</string>
 </resources>

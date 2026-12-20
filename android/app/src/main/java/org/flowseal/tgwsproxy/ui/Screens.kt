@@ -270,8 +270,6 @@ fun SettingsScreen(vm: MainViewModel) {
             Hint(stringResource(R.string.fake_tls_hint), Modifier.padding(top = 4.dp))
         }
 
-        GapH(16.dp)
-        WarpCard()
 
         GapH(16.dp)
         GlassCard(Modifier.fillMaxWidth()) {
@@ -292,6 +290,31 @@ fun SettingsScreen(vm: MainViewModel) {
 }
 
 // ================================= More =====================================================
+
+@Composable
+fun WarpScreen(vm: MainViewModel) {
+    TabColumn {
+        ScreenTitle(stringResource(R.string.tab_warp))
+        WarpCard()
+        GapH(16.dp)
+        val ctx = LocalContext.current
+        GlassCard(Modifier.fillMaxWidth()) {
+            SectionTitle(stringResource(R.string.warp_howto_title))
+            Hint(stringResource(R.string.warp_howto_text))
+            GapH(8.dp)
+            GlassButton(
+                stringResource(R.string.warp_open_site),
+                {
+                    ctx.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://warp-generation.github.io/")))
+                },
+                Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
 
 @Composable
 fun MoreScreen(vm: MainViewModel, onExport: () -> Unit, onImport: () -> Unit, onHelp: () -> Unit = {}) {

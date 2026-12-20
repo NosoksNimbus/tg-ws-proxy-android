@@ -89,6 +89,7 @@
     <string name="tab_home">Главная</string>
     <string name="tab_network">Сеть</string>
     <string name="tab_settings">Настройки</string>
+    <string name="tab_warp">WARP</string>
     <string name="tab_more">Ещё</string>
 
     <!-- connectivity check -->
@@ -183,7 +184,7 @@
     <string name="ob_title_4">Не давайте системе его выгружать</string>
     <string name="ob_text_4">Чтобы Android не останавливал прокси в фоне, отключите для приложения оптимизацию батареи. Кнопка ниже откроет нужное окно. В настройках приложения есть режим «Не давать телефону засыпать».</string>
     <string name="ob_title_5">Не работает на мобильном интернете?</string>
-    <string name="ob_text_5">Некоторые операторы блокируют Telegram. Откройте вкладку «Сеть» и нажмите «Проверить связь». Если все пути красные, включите WARP: получите бесплатный конфиг на сайте ниже, загрузите его в «Настройки → WARP» и включите переключатель. Туннель будет включаться сам на мобильном интернете и выключаться на Wi-Fi.</string>
+    <string name="ob_text_5">Некоторые операторы блокируют Telegram. Откройте вкладку «Сеть» и нажмите «Проверить связь». Если все пути красные, включите WARP: получите бесплатный конфиг на сайте ниже, загрузите его на вкладке «WARP» и включите переключатель. Туннель будет включаться сам на мобильном интернете и выключаться на Wi-Fi.</string>
     <string name="h2_media">HTTP/2-линия для медиа</string>
     <string name="tls_fragment">Дробить TLS-рукопожатие</string>
     <string name="tls_fragment_hint">Отправляет начало TLS-рукопожатия мелкими кусками. Включите, если прокси работает по Wi-Fi, но зависает в мобильной сети.</string>
@@ -195,5 +196,8 @@
     <string name="warp_youtube">Пускать YouTube через WARP</string>
     <string name="warp_youtube_hint">Приложения YouTube (официальные и ReVanced/Vanced) идут через туннель в любой сети, даже если переключатели для Telegram выключены. Нужен конфиг WARP.</string>
     <string name="check_enable_warp">Включить WARP и проверить снова</string>
-    <string name="check_warp_no_config">Загрузите конфиг WARP в «Настройки» → WARP и повторите проверку.</string>
+    <string name="check_warp_no_config">Загрузите конфиг WARP на вкладке «WARP» и повторите проверку.</string>
+    <string name="warp_howto_title">Как получить конфиг</string>
+    <string name="warp_howto_text">1. Откройте сайт ниже и получите бесплатный конфиг AmneziaWG (для мобильных сетей выбирайте серверы с пометкой [LTE]).\n2. Скачайте файл .conf на телефон.\n3. Нажмите «Выбрать файл конфига» выше и укажите его.\n4. Включите переключатель. Через туннель идут только клиенты Telegram (и YouTube, если включено), остальной телефон работает как обычно.</string>
+    <string name="warp_open_site">Открыть сайт с конфигом WARP</string>
 </resources>
