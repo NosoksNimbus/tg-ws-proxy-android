@@ -27,8 +27,13 @@ class ProxyTileService : TileService() {
     override fun onStartListening() = update()
 
     override fun onClick() {
-        if (ProxyService.running || Settings.wantRunning(this)) {
-            startService(Intent(this, ProxyService::class.java).setAction(ProxyService.ACTION_STOP))
+        // Use the real state: want_running can be stale (e.g. after a reboot).
+        if (ProxyService.running) {
+            try {
+                startService(Intent(this, ProxyService::class.java).setAction(ProxyService.ACTION_STOP))
+            } catch (_: Exception) {
+                // Background service start refused; nothing else to do from the tile.
+            }
         } else {
             try {
                 ContextCompat.startForegroundService(

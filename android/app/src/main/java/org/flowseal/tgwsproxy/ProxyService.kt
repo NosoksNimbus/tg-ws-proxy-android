@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -82,35 +83,62 @@ class ProxyService : Service() {
     @Volatile private var netLost = false
     @Volatile private var lastNetReset = 0L
     @Volatile private var appliedPool = -1
-    private var lastDown = -1L
-    private var lastUp = -1L
+    private val trafficLock = Any()
+    @Volatile private var lastDown = -1L
+    @Volatile private var lastUp = -1L
+    @Volatile private var lastStartId = 0
     private val crashTimes = ArrayDeque<Long>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        lastStartId = startId
+        val action = intent?.action
+        if (action == ACTION_STOP) {
             wanted = false
             Settings.setWantRunning(this, false)
             shutdown()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_RESTART) {
-            thread(name = "proxy-restart") { restartProxy() }
-            return START_STICKY
+        if (action == ACTION_RESTART) {
+            if (wanted) {
+                // Live instance: re-read the settings (wake lock first, then the core).
+                releaseWakeLock()
+                acquireWakeLock()
+                thread(name = "proxy-restart") { restartProxy() }
+                return START_STICKY
+            }
+            if (!Settings.wantRunning(this)) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            // Fresh instance while the proxy is wanted: behave like START.
+        } else if (intent == null && !Settings.wantRunning(this)) {
+            // Sticky restart after the user already stopped the proxy.
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        try {
+            enterForeground()
+        } catch (e: RuntimeException) {
+            // ForegroundServiceStartNotAllowedException (API 31+) is an IllegalStateException.
+            Log.w(TAG, "Cannot enter foreground: $e")
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
         wanted = true
         Settings.setWantRunning(this, true)
-        enterForeground()
         acquireWakeLock()
         registerNetworkCallback()
         WarpManager.start(this)
-        thread(name = "proxy-start") { startProxy() }
+        thread(name = "proxy-start") {
+            TrafficStore.pruneDaily(this)
+            startProxy()
+        }
 
         main.removeCallbacks(watchdog)
         main.postDelayed(watchdog, WATCHDOG_MS)
-        lastDown = -1L
-        lastUp = -1L
+        resetTrafficBaseline()
         main.removeCallbacks(trafficTask)
         main.postDelayed(trafficTask, TRAFFIC_EVERY_MS)
         main.removeCallbacks(updateTask)
@@ -155,6 +183,7 @@ class ProxyService : Service() {
                 } else {
                     lastError = ""
                     running = true
+                    resetTrafficBaseline()
                     appliedPool = Settings.effectivePool(this)
                     getSystemService(NotificationManager::class.java).cancel(NOTIF_ALERT)
                     ProxyTileService.refresh(this)
@@ -209,6 +238,8 @@ class ProxyService : Service() {
     }
 
     private fun shutdown() {
+        // Only stop the service if no newer start request arrived in the meantime.
+        val stopId = lastStartId
         main.removeCallbacks(watchdog)
         main.removeCallbacks(updateTask)
         main.removeCallbacks(trafficTask)
@@ -217,6 +248,7 @@ class ProxyService : Service() {
         releaseWakeLock()
         thread(name = "proxy-stop") {
             synchronized(lock) {
+                if (wanted) return@thread // started again meanwhile; keep the new core
                 pollTraffic()
                 try {
                     Engine.peek()?.stop()
@@ -226,7 +258,7 @@ class ProxyService : Service() {
             }
             ProxyTileService.refresh(this)
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            stopSelf(stopId)
         }
     }
 
@@ -240,6 +272,8 @@ class ProxyService : Service() {
                 val prev = lastNet
                 lastNet = network
                 // The first callback after registering only reports the current network.
+                // Our own WARP tunnel appearing/disappearing does not change the physical path.
+                if (WarpManager.tunnelActive() && isVpn(network)) return
                 if (prev != null && prev != network) {
                     netLost = false
                     onNetworkSwitched(hard = true)
@@ -251,6 +285,7 @@ class ProxyService : Service() {
             }
 
             override fun onLost(network: Network) {
+                if (WarpManager.tunnelActive() && isVpn(network)) return
                 if (lastNet == network) {
                     lostNet = network
                     lastNet = null
@@ -264,6 +299,13 @@ class ProxyService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Cannot watch network changes: $e")
         }
+    }
+
+    private fun isVpn(network: Network): Boolean = try {
+        getSystemService(ConnectivityManager::class.java).getNetworkCapabilities(network)
+            ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+    } catch (_: Exception) {
+        false
     }
 
     private fun unregisterNetworkCallback() {
@@ -310,18 +352,32 @@ class ProxyService : Service() {
     /** Adds the bytes moved since the last sample to today's counters for the current network. */
     private fun pollTraffic() {
         try {
+            TrafficStore.pruneDaily(this)
             val eng = Engine.peek()
             if (!running || eng == null) return
             val st = JSONObject(eng.stats())
             val d = st.optLong("down")
             val u = st.optLong("up")
-            if (lastDown >= 0) {
-                TrafficStore.add(this, Net.current(this), maxOf(0L, d - lastDown), maxOf(0L, u - lastUp))
+            var addDown = -1L
+            var addUp = 0L
+            synchronized(trafficLock) {
+                if (lastDown >= 0) {
+                    addDown = maxOf(0L, d - lastDown)
+                    addUp = maxOf(0L, u - lastUp)
+                }
+                lastDown = d
+                lastUp = u
             }
-            lastDown = d
-            lastUp = u
+            if (addDown >= 0) TrafficStore.add(this, Net.current(this), addDown, addUp)
         } catch (e: Throwable) {
             Log.w(TAG, "Traffic poll failed: $e")
+        }
+    }
+
+    private fun resetTrafficBaseline() {
+        synchronized(trafficLock) {
+            lastDown = -1L
+            lastUp = -1L
         }
     }
 
@@ -431,6 +487,15 @@ class ProxyService : Service() {
         main.removeCallbacksAndMessages(null)
         unregisterNetworkCallback()
         releaseWakeLock()
+        try {
+            WarpManager.stop(this)
+        } catch (_: Throwable) {
+        }
+        // Idempotent: normally the core is already stopped by shutdown().
+        try {
+            Engine.peek()?.let { if (it.isRunning()) it.stop() }
+        } catch (_: Throwable) {
+        }
         running = false
         super.onDestroy()
     }

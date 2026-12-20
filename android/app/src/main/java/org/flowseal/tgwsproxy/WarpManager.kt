@@ -87,9 +87,16 @@ object WarpManager {
     @Volatile private var isUp = false
     @Volatile private var connecting = false
     @Volatile private var stopping = false
+    /** Bumped by every stop(); an up() that started before it must tear itself down. */
+    @Volatile private var stopGen = 0
+    @Volatile private var retryCount = 0
+    private val retryDelaysMs = longArrayOf(30_000L, 120_000L, 120_000L)
     private var consentNotified = false
 
     private val refreshTask = Runnable { appCtx?.let { refresh(it) } }
+
+    /** True while our own tunnel is coming up, up, or going down (its VPN network is ours). */
+    fun tunnelActive(): Boolean = isUp || connecting || stopping
 
     private val tunnel = object : Tunnel {
         override fun getName(): String = "warp"
@@ -218,6 +225,7 @@ object WarpManager {
     fun start(ctx: Context) {
         val app = ctx.applicationContext
         appCtx = app
+        retryCount = 0
         val cm = app.getSystemService(ConnectivityManager::class.java)
         if (netCb == null) {
             val req = NetworkRequest.Builder()
@@ -286,6 +294,8 @@ object WarpManager {
         }
         netCb = null
         vpnCb = null
+        stopGen++
+        retryCount = 0
         main.removeCallbacks(refreshTask)
         synchronized(nets) { nets.clear() }
         synchronized(vpnNets) { vpnNets.clear() }
@@ -458,29 +468,62 @@ object WarpManager {
         if (isUp || connecting) return
         connecting = true
         status = Status.CONNECTING
+        val gen = stopGen
         exec.execute {
             try {
                 val raw = prefs(ctx).getString("conf", null) ?: return@execute
+                if (gen != stopGen) return@execute // stopped before we even began
                 val cfg = Config.parse(ByteArrayInputStream(withApps(ctx, raw, wantApps).toByteArray()))
                 backend(ctx).setState(tunnel, Tunnel.State.UP, cfg)
                 appliedApps = wantApps
                 isUp = true
                 lastError = null
+                if (gen != stopGen) {
+                    // stop() arrived while connecting: do not leave the tunnel up.
+                    stopping = true
+                    try {
+                        backend(ctx).setState(tunnel, Tunnel.State.DOWN, null)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "tunnel down failed: $e")
+                    } finally {
+                        isUp = false
+                        stopping = false
+                    }
+                    return@execute
+                }
+                retryCount = 0
                 main.post { status = Status.UP }
             } catch (e: Exception) {
                 Log.w(TAG, "tunnel up failed: $e")
                 isUp = false
                 lastError = e.message ?: describe(e)
-                main.post { status = Status.ERROR }
+                if (gen == stopGen) {
+                    main.post { status = Status.ERROR }
+                    scheduleRetry()
+                }
             } finally {
                 connecting = false
             }
         }
     }
 
+    /** One retry with backoff (30 s, 2 min, 2 min) after a tunnel error while the proxy runs. */
+    private fun scheduleRetry() {
+        val n = retryCount
+        if (n >= retryDelaysMs.size) return
+        retryCount = n + 1
+        main.postDelayed({
+            // Only while ProxyService is still watching networks (stop() clears the callbacks).
+            if (netCb != null) appCtx?.let { refresh(it) }
+        }, retryDelaysMs[n])
+    }
+
     private fun down(ctx: Context) {
-        if (!isUp) return
+        // Also when up() is still connecting: the executor is single-threaded, so this runs
+        // after up() finished and tears down whatever it brought up.
+        if (!isUp && !connecting) return
         exec.execute {
+            if (!isUp) return@execute
             stopping = true
             try {
                 backend(ctx).setState(tunnel, Tunnel.State.DOWN, null)
@@ -504,7 +547,10 @@ object WarpManager {
         val pkgs = wanted.filter {
             try { pm.getApplicationInfo(it, 0); true } catch (_: Exception) { false }
         } + ctx.packageName
-        return Regex("(?im)^\\s*\\[Interface\\]\\s*$")
-            .replaceFirst(raw, "[Interface]\nIncludedApplications = " + pkgs.joinToString(", "))
+        val header = Regex("(?im)^\\s*\\[Interface\\][^\\n]*$")
+        // Fail closed: without the section header we must not tunnel every app.
+        if (!header.containsMatchIn(raw)) throw IllegalStateException("no [Interface] section")
+        return header.replaceFirst(raw, Regex.escapeReplacement(
+            "[Interface]\nIncludedApplications = " + pkgs.joinToString(", ")))
     }
 }

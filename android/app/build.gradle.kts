@@ -4,7 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// ABIs to build the Rust core for (rustup targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android).
+// ABIs to build the Rust core for (default arm64-v8a + x86_64; override with -Pabis=...). Needs the matching
+// rustup targets: arm64-v8a = aarch64-linux-android, armeabi-v7a = armv7-linux-androideabi, x86_64 = x86_64-linux-android.
 val abis: List<String> = ((findProperty("abis") as String?) ?: "arm64-v8a,x86_64").split(",")
 
 // The proxy core is the Rust crate in ../../rust-core, built with cargo-ndk into src/main/jniLibs.
@@ -74,6 +75,19 @@ android {
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    // A CI release must never be silently debug-signed (in-app updates need the release key).
+    if (releaseKeystore == null || !file(releaseKeystore).exists()) {
+        gradle.taskGraph.whenReady {
+            val releaseBuild = allTasks.any {
+                it.name.contains("assembleRelease") || it.name.contains("bundleRelease")
+            }
+            if (releaseBuild && System.getenv("CI") != null) {
+                throw GradleException(
+                    "ANDROID_KEYSTORE_FILE is unset or missing: refusing to build a debug-signed release on CI")
             }
         }
     }

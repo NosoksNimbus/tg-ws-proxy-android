@@ -60,6 +60,17 @@ object TrafficStore {
         e.apply()
     }
 
+    private var lastPruneDay = ""
+
+    /** Runs [prune] at most once per calendar day (per process). */
+    @Synchronized
+    fun pruneDaily(ctx: Context) {
+        val d = day()
+        if (d == lastPruneDay) return
+        lastPruneDay = d
+        prune(ctx)
+    }
+
     @Synchronized
     fun reset(ctx: Context) {
         prefs(ctx).edit().clear().apply()

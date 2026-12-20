@@ -32,7 +32,8 @@ class InstallReceiver : BroadcastReceiver() {
                         context.getString(R.string.update_tap_install), pi)
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // the process is replaced by the new version
+            PackageInstaller.STATUS_SUCCESS -> Updater.clearDownloads(context)
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // the user cancelled
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
                 Toast.makeText(

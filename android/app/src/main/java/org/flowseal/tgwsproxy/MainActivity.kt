@@ -62,6 +62,20 @@ class MainActivity : ComponentActivity() {
         /** Read by [InstallReceiver] to decide whether to post a notification. */
         @Volatile var visible = false
         const val EXTRA_AUTO_START = "auto_start"
+        /** The permission dialog is shown at most once per process. */
+        @Volatile private var notifAsked = false
+    }
+
+    /** Only after onboarding, and never more than twice in total (Android stops showing it then). */
+    private fun maybeAskNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || notifAsked || !Settings.onboardingDone(this)) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            == PackageManager.PERMISSION_GRANTED || Settings.notifAsks(this) >= 2
+        ) return
+        notifAsked = true
+        Settings.addNotifAsk(this)
+        ActivityCompat.requestPermissions(
+            this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
     }
 
     private val vm: MainViewModel by viewModels()
@@ -73,13 +87,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        }
+        maybeAskNotifications()
         Themes.current = AppTheme.of(Settings.theme(this))
         vm.autoCheckOnOpen()
 
@@ -165,6 +173,7 @@ class MainActivity : ComponentActivity() {
                     onDone = {
                         Settings.setOnboardingDone(this@MainActivity, true)
                         showHelp = false
+                        maybeAskNotifications()
                     })
             }
         }

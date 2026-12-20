@@ -6,14 +6,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
 
-/** Persistent app settings; serialised to the JSON that android_entry.py expects. */
+/** Persistent app settings; serialised to the JSON the proxy core expects. */
 object Settings {
     const val DEFAULT_PORT = 1443
     const val DEFAULT_POOL = 8
     // Upstream default: DC2 and DC4 use the direct WebSocket endpoint.
     const val DEFAULT_DC_IP = "2:149.154.167.220\n4:149.154.167.220"
-    // Previous default (all five DCs on one IP); migrated to the new default on read.
+    // Previous default (all five DCs on one IP); migrated to the new default once.
     private const val LEGACY_DC_IP = "1:149.154.167.220\n2:149.154.167.220\n3:149.154.167.220\n4:149.154.167.220\n5:149.154.167.220"
+
+    private const val SETTINGS_VERSION = 1
+    private val AppThemeKeys = listOf("glass", "gta", "amoled", "light")
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences("proxy", Context.MODE_PRIVATE)
@@ -36,13 +39,25 @@ object Settings {
     }
 
     fun dcIp(ctx: Context): String {
-        val saved = prefs(ctx).getString("dc_ip", null) ?: return DEFAULT_DC_IP
-        val t = saved.trim()
-        return if (t == LEGACY_DC_IP || t == "4:149.154.167.220") DEFAULT_DC_IP else saved
+        val p = prefs(ctx)
+        val saved = p.getString("dc_ip", null)
+        if (p.getInt("settings_ver", 0) < SETTINGS_VERSION) {
+            // One-time migration: only the old five-DC default is replaced; any value the
+            // user chose (including "4:149.154.167.220") is kept as is.
+            val e = p.edit().putInt("settings_ver", SETTINGS_VERSION)
+            if (saved != null && saved.trim() == LEGACY_DC_IP) e.putString("dc_ip", DEFAULT_DC_IP)
+            e.apply()
+            if (saved != null && saved.trim() == LEGACY_DC_IP) return DEFAULT_DC_IP
+        }
+        return saved ?: DEFAULT_DC_IP
     }
     fun onboardingDone(ctx: Context): Boolean = prefs(ctx).getBoolean("onboarding_done", false)
     fun setOnboardingDone(ctx: Context, v: Boolean) =
         prefs(ctx).edit().putBoolean("onboarding_done", v).apply()
+    /** How many times the notification permission dialog was requested (Android stops after 2). */
+    fun notifAsks(ctx: Context): Int = prefs(ctx).getInt("notif_asks", 0)
+    fun addNotifAsk(ctx: Context) =
+        prefs(ctx).edit().putInt("notif_asks", notifAsks(ctx) + 1).apply()
     fun theme(ctx: Context): String = prefs(ctx).getString("theme", "glass") ?: "glass"
     fun setTheme(ctx: Context, key: String) = prefs(ctx).edit().putString("theme", key).apply()
     fun cfproxy(ctx: Context): Boolean = prefs(ctx).getBoolean("cfproxy", true)
@@ -141,12 +156,15 @@ object Settings {
             .toString()
     }
 
+    /** Everything that needs a service restart to take effect (core config + wake lock). */
+    fun restartSignature(ctx: Context): String = toJson(ctx) + "|keepAwake=" + keepAwake(ctx)
+
     // ---- backup ------------------------------------------------------------------
 
-    /** All user settings as pretty JSON (contains the secret!). */
+    /** All user settings as pretty JSON (contains the secret!; the WARP config is NOT included). */
     fun exportJson(ctx: Context): String = JSONObject()
         .put("app", "tg-ws-proxy-android")
-        .put("format", 1)
+        .put("format", 2)
         .put("port", port(ctx))
         .put("secret", secret(ctx))
         .put("dc_ip", dcIp(ctx))
@@ -160,6 +178,10 @@ object Settings {
         .put("verbose", verbose(ctx))
         .put("auto_update", autoUpdate(ctx))
         .put("update_wifi_only", updateWifiOnly(ctx))
+        .put("fake_tls", fakeTls(ctx))
+        .put("h2_media", h2Media(ctx))
+        .put("tls_fragment", tlsFragment(ctx))
+        .put("theme", theme(ctx))
         .toString(2)
 
     /** Validates and applies exported settings. Returns null on success or an error text. */
@@ -170,6 +192,7 @@ object Settings {
             return "not a JSON file"
         }
         if (o.optString("app") != "tg-ws-proxy-android") return "not a TG WS Proxy settings file"
+        if (o.optInt("format", 1) !in 1..2) return "unsupported file version"
 
         val port = o.optInt("port", port(ctx))
         if (port !in 1024..65535) return "bad port"
@@ -178,12 +201,30 @@ object Settings {
         val pm = o.optInt("pool_mobile", poolMobile(ctx))
         val pw = o.optInt("pool_wifi", poolWifi(ctx))
         if (pm !in 1..16 || pw !in 1..16) return "bad pool size"
+        val dc = o.optString("dc_ip", dcIp(ctx))
+        val dcLines = dc.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (dcLines.isEmpty() ||
+            !dcLines.all { Regex("[0-9]{1,3}:[0-9]{1,3}(\\.[0-9]{1,3}){3}").matches(it) }
+        ) return "bad dc_ip"
+        val worker = o.optString("cf_worker", cfWorker(ctx))
+        val domain = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
+        if (!worker.split(',', '\n').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+                .all { domain.matches(it) }
+        ) return "bad cf_worker"
+        val fakeTls = o.optString("fake_tls", fakeTls(ctx)).trim().lowercase()
+        if (fakeTls.isNotEmpty() && !domain.matches(fakeTls)) return "bad fake_tls"
+        val theme = AppThemeKeys.firstOrNull { it == o.optString("theme", theme(ctx)) } ?: theme(ctx)
 
         prefs(ctx).edit()
             .putInt("port", port)
             .putString("secret", secret)
-            .putString("dc_ip", o.optString("dc_ip", dcIp(ctx)))
-            .putString("cf_worker", o.optString("cf_worker", cfWorker(ctx)))
+            .putString("dc_ip", dc)
+            .putString("cf_worker", worker)
+            .putString("fake_tls", fakeTls)
+            .putBoolean("h2_media", o.optBoolean("h2_media", h2Media(ctx)))
+            .putBoolean("tls_fragment", o.optBoolean("tls_fragment", tlsFragment(ctx)))
+            .putString("theme", theme)
+            .putInt("settings_ver", SETTINGS_VERSION)
             .putBoolean("cfproxy", o.optBoolean("cfproxy", cfproxy(ctx)))
             .putInt("pool_mobile", pm)
             .putInt("pool_wifi", pw)

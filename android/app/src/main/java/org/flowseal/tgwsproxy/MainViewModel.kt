@@ -24,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.flowseal.tgwsproxy.ui.AppTheme
+import org.flowseal.tgwsproxy.ui.Themes
 import org.json.JSONObject
 
 /** Editable settings form. Every field is Compose state so the UI recomposes on change. */
@@ -181,7 +183,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         form.poolWifiError = null
 
-        val before = Settings.toJson(ctx)
+        val before = Settings.restartSignature(ctx)
         Settings.setFakeTls(ctx, form.fakeTls)
         Settings.setH2Media(ctx, form.h2Media)
         Settings.setTlsFragment(ctx, form.tlsFragment)
@@ -189,7 +191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ctx, p, s, form.dcIp, form.cfWorker, pm, pw, form.profiles, form.cfproxy,
             form.autostart, form.verbose, form.keepAwake, form.autoUpdate, form.wifiOnly,
         )
-        if (ProxyService.running && Settings.toJson(ctx) != before) {
+        if (ProxyService.running && Settings.restartSignature(ctx) != before) {
             ctx.startService(
                 Intent(ctx, ProxyService::class.java).setAction(ProxyService.ACTION_RESTART))
             toast(R.string.restarted_applied)
@@ -278,7 +280,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!saveForm()) return
         viewModelScope.launch(Dispatchers.IO) {
             val err = try {
-                ctx.contentResolver.openOutputStream(uri)?.use {
+                ctx.contentResolver.openOutputStream(uri, "wt")?.use {
                     it.write(Settings.exportJson(ctx).toByteArray())
                 }
                 null
@@ -300,14 +302,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             withContext(Dispatchers.Main) {
-                val before = Settings.toJson(ctx)
+                val before = Settings.restartSignature(ctx)
                 val err = Settings.importJson(ctx, text)
                 if (err != null) {
                     toast(R.string.import_failed, err)
                     return@withContext
                 }
                 loadForm()
-                if (ProxyService.running && Settings.toJson(ctx) != before) {
+                Themes.current = AppTheme.of(Settings.theme(ctx))
+                if (ProxyService.running && Settings.restartSignature(ctx) != before) {
                     ctx.startService(
                         Intent(ctx, ProxyService::class.java).setAction(ProxyService.ACTION_RESTART))
                 }
