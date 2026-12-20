@@ -249,8 +249,6 @@ pub fn build_server_hello(secret: &[u8; 16], h: &Hello) -> Vec<u8> {
 /// Reads/writes MTProto bytes wrapped in TLS ApplicationData records.
 pub struct FakeTlsStream {
     inner: TcpStream,
-    rbuf: Vec<u8>,   // decoded payload not yet handed out
-    rpos: usize,
     hdr: [u8; 5],
     hdr_have: usize,
     body_left: usize,
@@ -261,7 +259,7 @@ pub struct FakeTlsStream {
 
 impl FakeTlsStream {
     pub fn new(inner: TcpStream) -> Self {
-        FakeTlsStream { inner, rbuf: Vec::new(), rpos: 0, hdr: [0; 5], hdr_have: 0, body_left: 0, skip_ccs: false, wbuf: Vec::new(), wpos: 0 }
+        FakeTlsStream { inner, hdr: [0; 5], hdr_have: 0, body_left: 0, skip_ccs: false, wbuf: Vec::new(), wpos: 0 }
     }
 }
 
@@ -269,16 +267,6 @@ impl AsyncRead for FakeTlsStream {
     fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, out: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
         let this = &mut *self;
         loop {
-            if this.rpos < this.rbuf.len() {
-                let n = (this.rbuf.len() - this.rpos).min(out.remaining());
-                out.put_slice(&this.rbuf[this.rpos..this.rpos + n]);
-                this.rpos += n;
-                if this.rpos == this.rbuf.len() {
-                    this.rbuf.clear();
-                    this.rpos = 0;
-                }
-                return Poll::Ready(Ok(()));
-            }
             if this.body_left == 0 {
                 // read the next 5-byte record header
                 while this.hdr_have < 5 {
@@ -302,37 +290,51 @@ impl AsyncRead for FakeTlsStream {
                 }
                 this.body_left = len;
                 if rtype == RECORD_CCS {
-                    // swallow it
-                    this.rbuf.clear();
-                    this.rpos = 0;
-                    this.skip_ccs = true;
+                    this.skip_ccs = true; // swallow it
                 }
                 if this.body_left == 0 {
                     this.skip_ccs = false;
                     continue;
                 }
             }
-            // read record body
-            let want = this.body_left.min(65536);
-            let mut tmp = vec![0u8; want];
-            let mut rb = ReadBuf::new(&mut tmp);
-            match Pin::new(&mut this.inner).poll_read(cx, &mut rb) {
-                Poll::Ready(Ok(())) => {
-                    let n = rb.filled().len();
-                    if n == 0 {
-                        return Poll::Ready(Ok(()));
-                    }
-                    this.body_left -= n;
-                    if this.skip_ccs {
+            // read the record body straight into the caller's buffer (no staging copy)
+            if this.skip_ccs {
+                let mut tmp = [0u8; 256];
+                let want = this.body_left.min(tmp.len());
+                let mut rb = ReadBuf::new(&mut tmp[..want]);
+                match Pin::new(&mut this.inner).poll_read(cx, &mut rb) {
+                    Poll::Ready(Ok(())) => {
+                        let n = rb.filled().len();
+                        if n == 0 {
+                            return Poll::Ready(Ok(()));
+                        }
+                        this.body_left -= n;
                         if this.body_left == 0 {
                             this.skip_ccs = false;
                         }
                         continue;
                     }
-                    this.rbuf.extend_from_slice(&tmp[..n]);
+                    other => return other,
                 }
-                other => return other,
             }
+            if out.remaining() == 0 {
+                return Poll::Ready(Ok(()));
+            }
+            let want = this.body_left.min(out.remaining());
+            let n = {
+                let dst = out.initialize_unfilled_to(want);
+                let mut rb = ReadBuf::new(dst);
+                match Pin::new(&mut this.inner).poll_read(cx, &mut rb) {
+                    Poll::Ready(Ok(())) => rb.filled().len(),
+                    other => return other,
+                }
+            };
+            if n == 0 {
+                return Poll::Ready(Ok(())); // EOF inside a record
+            }
+            out.advance(n);
+            this.body_left -= n;
+            return Poll::Ready(Ok(()));
         }
     }
 }
@@ -353,20 +355,38 @@ impl AsyncWrite for FakeTlsStream {
         if data.is_empty() {
             return Poll::Ready(Ok(0));
         }
-        for chunk in data.chunks(APPDATA_MAX) {
-            this.wbuf.extend_from_slice(&[RECORD_APPDATA, 0x03, 0x03]);
-            this.wbuf.extend_from_slice(&(chunk.len() as u16).to_be_bytes());
-            this.wbuf.extend_from_slice(chunk);
+        // Up to 4 records per call, written straight from `data` with a vectored write (no copy
+        // in the common case). Only what the socket did not take is copied into wbuf.
+        const MAX_RECORDS: usize = 4;
+        let take = data.len().min(APPDATA_MAX * MAX_RECORDS);
+        let mut hdrs = [[0u8; 5]; MAX_RECORDS];
+        let mut slices: [io::IoSlice<'_>; MAX_RECORDS * 2] = std::array::from_fn(|_| io::IoSlice::new(&[]));
+        let mut k = 0;
+        let mut total = 0;
+        for chunk in data[..take].chunks(APPDATA_MAX) {
+            hdrs[k] = [RECORD_APPDATA, 0x03, 0x03, (chunk.len() >> 8) as u8, chunk.len() as u8];
+            total += 5 + chunk.len();
+            k += 1;
         }
-        // data is now owned by wbuf, report it as accepted and push what we can
-        while this.wpos < this.wbuf.len() {
-            match Pin::new(&mut this.inner).poll_write(cx, &this.wbuf[this.wpos..]) {
-                Poll::Ready(Ok(n)) => this.wpos += n,
-                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
-                Poll::Pending => break,
+        for (i, chunk) in data[..take].chunks(APPDATA_MAX).enumerate() {
+            slices[2 * i] = io::IoSlice::new(&hdrs[i]);
+            slices[2 * i + 1] = io::IoSlice::new(chunk);
+        }
+        let written = match Pin::new(&mut this.inner).poll_write_vectored(cx, &slices[..2 * k]) {
+            Poll::Ready(Ok(n)) => n,
+            Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+            Poll::Pending => return Poll::Pending,
+        };
+        if written < total {
+            // the rest of the encoded records is owned by wbuf from here on
+            for chunk in data[..take].chunks(APPDATA_MAX) {
+                this.wbuf.extend_from_slice(&[RECORD_APPDATA, 0x03, 0x03]);
+                this.wbuf.extend_from_slice(&(chunk.len() as u16).to_be_bytes());
+                this.wbuf.extend_from_slice(chunk);
             }
+            this.wpos = written;
         }
-        Poll::Ready(Ok(data.len()))
+        Poll::Ready(Ok(take))
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {

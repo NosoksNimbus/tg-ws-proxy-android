@@ -16,3 +16,5 @@ pub mod h2lane;
 pub mod proxy;
 pub mod diag;
 mod jni_api;
+#[cfg(test)]
+mod bench;

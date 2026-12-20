@@ -15,7 +15,7 @@ use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use tokio_rustls::rustls::{ClientConfig, DigitallySignedStruct, Error as TlsError, RootCertStore, SignatureScheme};
 use tokio_rustls::TlsConnector;
 
-use crate::util::{build_frame, mask_in_place};
+use crate::util::{build_frame_into, mask_in_place};
 
 pub trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
@@ -244,9 +244,18 @@ fn dechunk(mut rest: &[u8], max: usize) -> Result<Vec<u8>, WsError> {
 
 // ---- connection -------------------------------------------------------------------------------
 
+/// Write half plus a reusable frame buffer (frames are built under the lock, no per-send alloc).
+struct WriterState {
+    w: WriteHalf<Stream>,
+    buf: Vec<u8>,
+}
+
+/// A frame buffer that grew past this is released after the send instead of kept per session.
+const KEEP_FRAME_BUF: usize = 128 * 1024;
+
 #[derive(Clone)]
 pub struct WsWriter {
-    inner: Arc<Mutex<WriteHalf<Stream>>>,
+    inner: Arc<Mutex<WriterState>>,
 }
 
 pub struct WsReader {
@@ -257,6 +266,8 @@ pub struct WsReader {
 pub struct WsConn {
     pub r: WsReader,
     pub w: WsWriter,
+    /// How long TCP + TLS + upgrade took when this socket was opened.
+    pub connect_ms: u32,
 }
 
 /// Opens TCP to `host` (name or IP), optionally TLS (`sni` set = fronting, no cert check),
@@ -264,6 +275,7 @@ pub struct WsConn {
 pub async fn connect(
     host: &str, domain: &str, tmo: Duration, path: &str, sni: Option<&str>, secure: bool,
 ) -> Result<WsConn, WsError> {
+    let t0 = std::time::Instant::now();
     let setup = async {
         let port = if secure { 443 } else { 80 };
         let tcp = TcpStream::connect((host, port)).await.map_err(WsError::io)?;
@@ -316,40 +328,66 @@ pub async fn connect(
     };
     let stream = timeout(tmo.min(Duration::from_secs(10)), setup).await.map_err(|_| WsError::timeout())??;
     let (r, w) = tokio::io::split(stream);
-    let w = WsWriter { inner: Arc::new(Mutex::new(w)) };
-    Ok(WsConn { r: WsReader { r, w: w.clone() }, w })
+    let w = WsWriter::new(w);
+    Ok(WsConn { r: WsReader { r, w: w.clone() }, w, connect_ms: t0.elapsed().as_millis().min(u32::MAX as u128) as u32 })
+}
+
+/// Test helper: wraps an already-upgraded stream.
+#[cfg(test)]
+pub(crate) fn from_stream(stream: Stream) -> WsConn {
+    let (r, w) = tokio::io::split(stream);
+    let w = WsWriter::new(w);
+    WsConn { r: WsReader { r, w: w.clone() }, w, connect_ms: 0 }
 }
 
 impl WsWriter {
+    fn new(w: WriteHalf<Stream>) -> Self {
+        WsWriter { inner: Arc::new(Mutex::new(WriterState { w, buf: Vec::new() })) }
+    }
+
     pub async fn send(&self, data: &[u8]) -> std::io::Result<()> {
-        let f = build_frame(0x2, data, rand::random());
+        self.send_with(|out| build_frame_into(out, 0x2, data, rand::random())).await
+    }
+
+    /// Lets `fill` append ready-made frames to the shared buffer, then writes them in one go.
+    /// An empty buffer writes nothing.
+    pub async fn send_with(&self, fill: impl FnOnce(&mut Vec<u8>)) -> std::io::Result<()> {
         let mut g = self.inner.lock().await;
-        g.write_all(&f).await?;
-        g.flush().await
+        let st = &mut *g;
+        st.buf.clear();
+        fill(&mut st.buf);
+        if st.buf.is_empty() {
+            return Ok(());
+        }
+        let r = async {
+            st.w.write_all(&st.buf).await?;
+            st.w.flush().await
+        }
+        .await;
+        if st.buf.capacity() > KEEP_FRAME_BUF {
+            st.buf = Vec::new();
+        }
+        r
     }
 
     pub async fn send_batch(&self, parts: &[Vec<u8>]) -> std::io::Result<()> {
-        let mut buf = Vec::new();
-        for p in parts {
-            buf.extend_from_slice(&build_frame(0x2, p, rand::random()));
-        }
-        let mut g = self.inner.lock().await;
-        g.write_all(&buf).await?;
-        g.flush().await
+        self.send_with(|out| {
+            for p in parts {
+                build_frame_into(out, 0x2, p, rand::random());
+            }
+        })
+        .await
     }
 
     async fn control(&self, op: u8, payload: &[u8]) -> std::io::Result<()> {
-        let f = build_frame(op, payload, rand::random());
-        let mut g = self.inner.lock().await;
-        g.write_all(&f).await?;
-        g.flush().await
+        self.send_with(|out| build_frame_into(out, op, payload, rand::random())).await
     }
 
     pub async fn close(&self) {
         let _ = timeout(Duration::from_secs(2), async {
             let _ = self.control(0x8, &[]).await;
             let mut g = self.inner.lock().await;
-            let _ = g.shutdown().await;
+            let _ = g.w.shutdown().await;
         })
         .await;
     }
@@ -372,7 +410,8 @@ impl WsReader {
         matches!(Pin::new(&mut self.r).poll_read(&mut cx, &mut rb), Poll::Pending)
     }
 
-    async fn read_frame(&mut self) -> std::io::Result<(u8, Vec<u8>, bool)> {
+    /// Reads one frame and appends its (unmasked) payload to `out`. Returns (opcode, fin).
+    async fn read_frame_into(&mut self, out: &mut Vec<u8>) -> std::io::Result<(u8, bool)> {
         let mut h = [0u8; 2];
         self.r.read_exact(&mut h).await?;
         let fin = h[0] & 0x80 != 0;
@@ -398,53 +437,73 @@ impl WsReader {
         if op >= 0x8 && len > 125 {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "control frame too large"));
         }
-        // grow as data really arrives instead of trusting the length header for an allocation
-        let mut payload = Vec::new();
-        let got = (&mut self.r).take(len).read_to_end(&mut payload).await?;
-        if got as u64 != len {
-            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        let start = out.len();
+        if len <= 64 * 1024 {
+            out.resize(start + len as usize, 0);
+            self.r.read_exact(&mut out[start..]).await?;
+        } else {
+            // big frame: grow as data really arrives instead of trusting the length header
+            let got = (&mut self.r).take(len).read_to_end(out).await?;
+            if got as u64 != len {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
         }
         if masked {
-            mask_in_place(&mut payload, mask);
+            mask_in_place(&mut out[start..], mask);
         }
-        Ok((op, payload, fin))
+        Ok((op, fin))
     }
 
     /// Next complete binary message; Ok(None) once the peer closed the connection.
     pub async fn recv(&mut self) -> std::io::Result<Option<Vec<u8>>> {
-        let mut frag: Vec<u8> = Vec::new();
+        let mut v = Vec::new();
+        Ok(if self.recv_into(&mut v).await? { Some(v) } else { None })
+    }
+
+    /// Like `recv`, but reuses `out` (cleared first). Ok(false) = the peer closed the connection.
+    pub async fn recv_into(&mut self, out: &mut Vec<u8>) -> std::io::Result<bool> {
+        out.clear();
         let mut in_frag = false;
         loop {
-            let (op, payload, fin) = self.read_frame().await?;
+            let start = out.len();
+            let (op, fin) = self.read_frame_into(out).await?;
             match op {
                 0x8 => {
-                    let n = payload.len().min(2);
-                    let _ = self.w.control(0x8, &payload[..n]).await;
-                    return Ok(None);
+                    let n = (out.len() - start).min(2);
+                    let echo = out[start..start + n].to_vec();
+                    let _ = self.w.control(0x8, &echo).await;
+                    out.clear();
+                    return Ok(false);
                 }
                 0x9 => {
-                    let _ = self.w.control(0xA, &payload).await;
+                    let pong = out[start..].to_vec();
+                    let _ = self.w.control(0xA, &pong).await;
+                    out.truncate(start);
                 }
-                0xA => {}
+                0xA => out.truncate(start),
                 0x0 => {
                     if in_frag {
-                        frag.extend_from_slice(&payload);
-                        if frag.len() as u64 > MAX_MESSAGE {
+                        if out.len() as u64 > MAX_MESSAGE {
                             return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "message too large"));
                         }
                         if fin {
-                            return Ok(Some(frag));
+                            return Ok(true);
                         }
+                    } else {
+                        out.truncate(start);
                     }
                 }
                 0x1 | 0x2 => {
-                    if fin {
-                        return Ok(Some(payload));
+                    if in_frag {
+                        // a new message while one is unfinished: the old fragments are dropped
+                        out.drain(..start);
                     }
-                    frag = payload;
+                    if fin {
+                        return Ok(true);
+                    }
                     in_frag = true;
                 }
-                _ => {}
+                _ => out.truncate(start),
             }
         }
     }
@@ -551,8 +610,8 @@ mod alive_tests {
         let (srv, _) = l.accept().await.unwrap();
         let stream: Stream = Box::new(c);
         let (r, w) = tokio::io::split(stream);
-        let w = WsWriter { inner: Arc::new(Mutex::new(w)) };
-        let mut conn = WsConn { r: WsReader { r, w: w.clone() }, w };
+        let w = WsWriter::new(w);
+        let mut conn = WsConn { r: WsReader { r, w: w.clone() }, w, connect_ms: 0 };
         assert!(conn.is_alive());
         drop(srv);
         tokio::time::sleep(Duration::from_millis(100)).await;

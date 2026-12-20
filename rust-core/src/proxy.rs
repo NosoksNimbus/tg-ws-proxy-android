@@ -13,7 +13,7 @@ use tokio::time::{sleep, timeout};
 
 use crate::config::{self, Cfg};
 use crate::obf::{self, CryptoCtx};
-use crate::stats;
+use crate::stats::{self, Route, RouteGuard};
 use crate::util::*;
 use crate::ws::{self, Stream, WsConn, WsError};
 
@@ -27,6 +27,12 @@ const MAX_CLIENTS: usize = 512;
 const PROXY_HEADER_TIMEOUT: Duration = Duration::from_secs(10);
 /// Upper bound of the Fake-TLS accept phase, which includes relaying probes to the masking site.
 const FAKE_TLS_ACCEPT_TIMEOUT: Duration = Duration::from_secs(120);
+/// Per-session relay buffers: client->upstream read buffer and upstream->client read buffer
+/// (a WS session also keeps one frame buffer in the writer). Roughly 100-250 KiB per session.
+const UP_BUF: usize = 32 * 1024;
+const DOWN_BUF: usize = 64 * 1024;
+/// A WS receive buffer that grew past this (a huge message) is released after use.
+const DOWN_KEEP: usize = 256 * 1024;
 const POOL_MAX_AGE: Duration = Duration::from_secs(60);
 const TCP_BACKOFF_INITIAL: u64 = 30;
 const TCP_BACKOFF_MAX: u64 = 3600;
@@ -53,7 +59,8 @@ pub struct Shared {
     cf_current: Mutex<HashMap<u32, String>>,
     cf_pool: Mutex<Vec<String>>,
     h2: Arc<crate::h2lane::H2Pool>,
-    sticky: Mutex<HashMap<u32, (Method, Instant)>>,
+    /// dc -> (method that worked last, when, its connect time in ms). Cleared on network change.
+    sticky: Mutex<HashMap<u32, (Method, Instant, u32)>>,
     front_first: AtomicBool,
     /// (domain, tls) -> do not retry before: CF handshake timed out recently.
     cf_timeout_until: Mutex<HashMap<(String, bool), Instant>>,
@@ -72,6 +79,10 @@ struct WPool {
     backoff: HashMap<u32, (u32, Instant)>,
 }
 
+/// How long the last working method of a DC is tried first.
+const STICKY_TTL: Duration = Duration::from_secs(600);
+/// Direct-pool connects in flight per key at the same time (the pool fills up step by step).
+const REFILL_PARALLEL: usize = 2;
 const WPOOL_MAX_AGE: Duration = Duration::from_secs(100);
 const WPOOL_PER_DC: usize = 1;
 const WPOOL_BACKOFF_MAX: u64 = 3600;
@@ -273,8 +284,8 @@ impl Shared {
                     }
                     None => {
                         let n = p.backoff.get(&dc).map_or(0, |b| b.0) + 1;
-                        let secs = (1u64 << (n - 1).min(12)).min(WPOOL_BACKOFF_MAX);
-                        p.backoff.insert(dc, (n, Instant::now() + Duration::from_secs(secs)));
+                        let d = jittered_backoff(n, 1, WPOOL_BACKOFF_MAX, rand::random::<f64>());
+                        p.backoff.insert(dc, (n, Instant::now() + d));
                     }
                 }
             }
@@ -420,7 +431,7 @@ impl Shared {
             }
             let have = p.idle.get(&key).map_or(0, |q| q.len());
             let pend = p.pending.get(&key).copied().unwrap_or(0);
-            let need = target.saturating_sub(have + pend);
+            let need = refill_need(target, have, pend);
             if need == 0 {
                 return;
             }
@@ -435,6 +446,7 @@ impl Shared {
                 let path = if key.2 { "/apiws_test" } else { "/apiws" };
                 let r = sh.connect_one(&ip, &ws_domains(key.0, key.1), path).await;
                 let target = sh.pool_size.load(Relaxed);
+                let mut more = false;
                 if let Ok(mut p) = sh.pool.lock() {
                     if sh.generation.load(Relaxed) != gen {
                         return; // network changed meanwhile: drop the old-network socket
@@ -448,14 +460,23 @@ impl Shared {
                             let q = p.idle.entry(key).or_default();
                             if q.len() < target {
                                 q.push_back((c, Instant::now()));
+                                more = q.len() < target;
                             }
                         }
                         None => {
-                            let f = p.backoff.get(&key).map_or(0, |x| x.0) + 1;
-                            let secs = (5u64 * 2u64.pow((f - 1).min(6))).min(300);
-                            p.backoff.insert(key, (f, Instant::now() + Duration::from_secs(secs)));
+                            // parallel attempts that fail together count as one failure
+                            let now = Instant::now();
+                            let armed = p.backoff.get(&key).map_or(false, |(_, t)| *t > now);
+                            if !armed {
+                                let f = p.backoff.get(&key).map_or(0, |x| x.0) + 1;
+                                let d = jittered_backoff(f, 5, 300, rand::random::<f64>());
+                                p.backoff.insert(key, (f, now + d));
+                            }
                         }
                     }
+                }
+                if more {
+                    sh.refill(key); // continue filling the pool, REFILL_PARALLEL at a time
                 }
             });
         }
@@ -497,10 +518,22 @@ impl Shared {
         self.cf_plain_ok.store(0, Relaxed);
     }
 
-    fn note_ok(&self, dc: u32, m: Method) {
+    /// Records the method that just worked for `dc` (tried first next time) and publishes it in the stats.
+    fn note_ok(&self, dc: u32, m: Method, route: Route, ms: u32) {
         if let Ok(mut s) = self.sticky.lock() {
-            s.insert(dc, (m, Instant::now()));
+            s.insert(dc, (m, Instant::now(), ms));
         }
+        stats::note_dc_route(dc, route, ms as i64);
+    }
+
+    /// The method that worked last for `dc` on this network, if recent enough, with its connect time.
+    fn sticky_for(&self, dc: u32) -> Option<(Method, u32)> {
+        self.sticky
+            .lock()
+            .ok()
+            .and_then(|m| m.get(&dc).cloned())
+            .filter(|(_, t, _)| t.elapsed() < STICKY_TTL)
+            .map(|(m, _, ms)| (m, ms))
     }
 
     fn drop_stale(&self) {
@@ -539,16 +572,49 @@ where
 
 // ---- upstream selection ---------------------------------------------------------------------
 
+/// How many new pool connects to start now: up to the target, never more than REFILL_PARALLEL in flight.
+fn refill_need(target: usize, have: usize, pending: usize) -> usize {
+    target.saturating_sub(have + pending).min(REFILL_PARALLEL.saturating_sub(pending))
+}
+
+/// Exponential backoff after `failures` consecutive failures, +-25% jitter (`r` in 0..1).
+fn jittered_backoff(failures: u32, base_secs: u64, cap_secs: u64, r: f64) -> Duration {
+    let secs = base_secs.saturating_mul(1u64 << failures.saturating_sub(1).min(12)).min(cap_secs);
+    Duration::from_secs_f64(secs as f64 * (0.75 + 0.5 * r.clamp(0.0, 1.0)))
+}
+
+/// Methods in trial order: the one that worked last first, the rest keep their order.
+fn order_methods(mut methods: Vec<Method>, sticky: Option<Method>) -> Vec<Method> {
+    methods.sort_by_key(|m| if Some(*m) == sticky { 0 } else { 1 });
+    methods
+}
+
+/// Time the remembered method gets before the others are tried: 3x its last connect time,
+/// between 2 s and 8 s.
+fn sticky_budget(ms: u32) -> Duration {
+    Duration::from_millis((ms as u64).saturating_mul(3).clamp(2000, 8000))
+}
+
 enum Upstream {
     Ws { conn: WsConn, splitter: bool },
     Tcp(TcpStream),
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Method {
     Worker,
     Cf,
     Tcp,
+}
+
+impl Method {
+    fn route(self) -> Route {
+        match self {
+            Method::Worker => Route::Worker,
+            Method::Cf => Route::Cf,
+            Method::Tcp => Route::Tcp,
+        }
+    }
 }
 
 async fn worker_ws(sh: &Arc<Shared>, label: &str, dc: u32, media: bool, dst: &str, is_test: bool) -> Option<WsConn> {
@@ -779,6 +845,8 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
         if matches!(sent, Ok(Ok(()))) {
             linfo!("[{label}] DC{dc}{tag} -> WS pool hit");
             stats::inc(&stats::WS);
+            stats::note_dc_route(dc, Route::Ws, conn.connect_ms as i64);
+            let _route = RouteGuard::new(Route::Ws);
             bridge_ws(sock, conn, ctx, Some(MsgSplitter::new(proto)), &label, dc, media).await;
             return;
         }
@@ -799,28 +867,48 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
         methods.push(Method::Tcp);
     }
     // try first whatever worked last time for this DC (a blocked direct path costs seconds)
-    let sticky = sh.sticky.lock().ok().and_then(|m| m.get(&dc).cloned())
-        .filter(|(_, t)| t.elapsed() < Duration::from_secs(600)).map(|(m, _)| m);
-    methods.sort_by_key(|m| if Some(*m) == sticky { 0 } else { 1 });
+    let sticky = sh.sticky_for(dc);
+    let methods = order_methods(methods, sticky.map(|(m, _)| m));
+    let several = methods.len() > 1;
     for m in methods {
         // fast lane for media: HTTP/2 POSTs through Cloudflare instead of a WebSocket
         if matches!(m, Method::Cf) && media && sh.cfg.h2_media && sh.cf_prefers_tls() {
             let domains: Vec<String> = sh.cf_domains_for(dc).into_iter().filter(|d| !sh.cf_cooling(d, true)).collect();
+            let t0 = Instant::now();
             if let Some(ch) = sh.h2.open(dc, &domains, &label).await {
                 stats::inc(&stats::CF);
-                sh.note_ok(dc, Method::Cf);
+                sh.note_ok(dc, Method::Cf, Route::H2, t0.elapsed().as_millis() as u32);
+                let _route = RouteGuard::new(Route::H2);
                 crate::h2lane::bridge(sock, ch, ctx, h.tag, sh.h2.clone(), &label).await;
                 linfo!("[{label}] DC{dc}{tag} fallback closed");
                 return;
             }
         }
-        let up = match m {
-            Method::Worker => worker_ws(&sh, &label, dc, media, dst.unwrap_or(""), is_test).await
-                .map(|c| (Upstream::Ws { conn: c, splitter: false }, &stats::CF)),
-            Method::Cf => cf_ws(&sh, &label, dc, media).await
-                .map(|c| (Upstream::Ws { conn: c, splitter: true }, &stats::CF)),
-            Method::Tcp => tcp_up(&sh, &label, dst.unwrap_or("")).await
-                .map(|s| (Upstream::Tcp(s), &stats::TCP)),
+        // the method that worked last gets a bounded head start; if it fails or is slow the rest follow
+        let budget = match sticky {
+            Some((sm, ms)) if sm == m && several => Some(sticky_budget(ms)),
+            _ => None,
+        };
+        let t0 = Instant::now();
+        let attempt = async {
+            match m {
+                Method::Worker => worker_ws(&sh, &label, dc, media, dst.unwrap_or(""), is_test).await
+                    .map(|c| (Upstream::Ws { conn: c, splitter: false }, &stats::CF)),
+                Method::Cf => cf_ws(&sh, &label, dc, media).await
+                    .map(|c| (Upstream::Ws { conn: c, splitter: true }, &stats::CF)),
+                Method::Tcp => tcp_up(&sh, &label, dst.unwrap_or("")).await
+                    .map(|s| (Upstream::Tcp(s), &stats::TCP)),
+            }
+        };
+        let up = match budget {
+            Some(b) => match timeout(b, attempt).await {
+                Ok(r) => r,
+                Err(_) => {
+                    ldebug!("[{label}] DC{dc}{tag} remembered method {m:?} too slow, trying the others");
+                    None
+                }
+            },
+            None => attempt.await,
         };
         let Some((up, counter)) = up else { continue };
         match up {
@@ -831,8 +919,9 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
                     conn.w.close().await;
                     continue;
                 }
-                sh.note_ok(dc, m);
+                sh.note_ok(dc, m, m.route(), conn.connect_ms);
                 stats::inc(counter);
+                let _route = RouteGuard::new(m.route());
                 let sp = if splitter { Some(MsgSplitter::new(proto)) } else { None };
                 bridge_ws(sock, conn, ctx, sp, &label, dc, media).await;
             }
@@ -840,8 +929,9 @@ async fn run_client(sh: Arc<Shared>, mut sock: TcpStream, label: String) {
                 if s.write_all(&relay_init).await.is_err() {
                     continue;
                 }
-                sh.note_ok(dc, m);
+                sh.note_ok(dc, m, m.route(), t0.elapsed().as_millis() as u32);
                 stats::inc(counter);
+                let _route = RouteGuard::new(m.route());
                 bridge_tcp(sock, s, ctx, &label).await;
             }
         }
@@ -867,13 +957,13 @@ fn mark_active(start: Instant, last: &AtomicU64) {
     last.store(start.elapsed().as_millis() as u64, Relaxed);
 }
 
-async fn bridge_ws(
+pub(crate) async fn bridge_ws(
     client: Stream, conn: WsConn, ctx: CryptoCtx, mut splitter: Option<MsgSplitter>,
     label: &str, dc: u32, media: bool,
 ) {
     let started = Instant::now();
     let (mut cr, mut cw) = tokio::io::split(client);
-    let WsConn { r: mut wr, w: ww } = conn;
+    let WsConn { r: mut wr, w: ww, .. } = conn;
     let CryptoCtx { mut clt_dec, mut clt_enc, mut tg_enc, mut tg_dec } = ctx;
     let ww_up = ww.clone();
 
@@ -884,7 +974,8 @@ async fn bridge_ws(
     let (last_up, last_down, last_watch) = (last.clone(), last.clone(), last);
 
     let up = async move {
-        let mut buf = vec![0u8; 65536];
+        let mut buf = vec![0u8; UP_BUF];
+        let mut cipher: Vec<u8> = Vec::new(); // only used with a splitter (it needs plain and cipher)
         loop {
             let n = match cr.read(&mut buf).await {
                 Ok(0) | Err(_) => {
@@ -901,16 +992,20 @@ async fn bridge_ws(
             stats::add(&stats::UP, n as u64);
             ub.fetch_add(n as u64, Relaxed);
             mark_active(started, &last_up);
-            let mut plain = buf[..n].to_vec();
-            clt_dec.apply(&mut plain);
-            let mut chunk = plain.clone();
-            tg_enc.apply(&mut chunk);
+            let data = &mut buf[..n];
+            clt_dec.apply(data);
             let res = match splitter.as_mut() {
                 Some(sp) => {
-                    let parts = sp.split(&chunk, &plain);
-                    if parts.is_empty() { Ok(()) } else { ww_up.send_batch(&parts).await }
+                    // `data` is plaintext now; encrypt a copy in a reused buffer for the splitter
+                    cipher.clear();
+                    cipher.extend_from_slice(data);
+                    tg_enc.apply(&mut cipher);
+                    ww_up.send_with(|out| { sp.split_frames(&cipher, data, out); }).await
                 }
-                None => ww_up.send(&chunk).await,
+                None => {
+                    tg_enc.apply(data);
+                    ww_up.send(data).await
+                }
             };
             if res.is_err() {
                 break;
@@ -918,17 +1013,21 @@ async fn bridge_ws(
         }
     };
     let down = async move {
+        let mut buf: Vec<u8> = Vec::new();
         loop {
-            match wr.recv().await {
-                Ok(Some(mut data)) => {
-                    let n = data.len() as u64;
+            match wr.recv_into(&mut buf).await {
+                Ok(true) => {
+                    let n = buf.len() as u64;
                     stats::add(&stats::DOWN, n);
                     db.fetch_add(n, Relaxed);
                     mark_active(started, &last_down);
-                    tg_dec.apply(&mut data);
-                    clt_enc.apply(&mut data);
-                    if cw.write_all(&data).await.is_err() {
+                    tg_dec.apply(&mut buf);
+                    clt_enc.apply(&mut buf);
+                    if cw.write_all(&buf).await.is_err() {
                         break;
+                    }
+                    if buf.capacity() > DOWN_KEEP {
+                        buf = Vec::new();
                     }
                 }
                 _ => break,
@@ -950,7 +1049,7 @@ async fn bridge_ws(
     );
 }
 
-async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &str) {
+pub(crate) async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &str) {
     let (mut cr, mut cw) = tokio::io::split(client);
     let (mut rr, mut rw) = remote.into_split();
     let CryptoCtx { mut clt_dec, mut clt_enc, mut tg_enc, mut tg_dec } = ctx;
@@ -958,7 +1057,7 @@ async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &s
     let last = Arc::new(AtomicU64::new(0));
     let (last_up, last_down, last_watch) = (last.clone(), last.clone(), last);
     let up = async move {
-        let mut buf = vec![0u8; 65536];
+        let mut buf = vec![0u8; UP_BUF];
         loop {
             match cr.read(&mut buf).await {
                 Ok(0) | Err(_) => break,
@@ -975,7 +1074,7 @@ async fn bridge_tcp(client: Stream, remote: TcpStream, ctx: CryptoCtx, label: &s
         }
     };
     let down = async move {
-        let mut buf = vec![0u8; 65536];
+        let mut buf = vec![0u8; DOWN_BUF];
         loop {
             match rr.read(&mut buf).await {
                 Ok(0) | Err(_) => break,
@@ -1234,5 +1333,42 @@ mod tests {
         assert_eq!(start(&cfg(port, "")), "");
         stop();
         assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    }
+
+    #[test]
+    fn refill_is_gradual_and_backoff_jittered() {
+        assert_eq!(refill_need(8, 0, 0), REFILL_PARALLEL, "no burst of 8 connects");
+        assert_eq!(refill_need(8, 0, REFILL_PARALLEL), 0);
+        assert_eq!(refill_need(8, 7, 0), 1);
+        assert_eq!(refill_need(8, 6, 1), 1);
+        assert_eq!(refill_need(8, 8, 0), 0);
+        assert_eq!(refill_need(1, 0, 1), 0);
+        let lo = jittered_backoff(1, 5, 300, 0.0).as_secs_f64();
+        let hi = jittered_backoff(1, 5, 300, 1.0).as_secs_f64();
+        assert!((3.7..3.8).contains(&lo) && (6.2..6.3).contains(&hi), "{lo} {hi}");
+        assert!(jittered_backoff(3, 5, 300, 0.5).as_secs() == 20);
+        assert!(jittered_backoff(99, 5, 300, 1.0).as_secs() <= 375, "capped");
+    }
+
+    #[test]
+    fn remembered_method_goes_first_and_is_cleared_on_network_change() {
+        let all = vec![Method::Worker, Method::Cf, Method::Tcp];
+        assert_eq!(order_methods(all.clone(), Some(Method::Tcp)), vec![Method::Tcp, Method::Worker, Method::Cf]);
+        assert_eq!(order_methods(all.clone(), None), all);
+        assert_eq!(sticky_budget(100), Duration::from_secs(2));
+        assert_eq!(sticky_budget(1000), Duration::from_secs(3));
+        assert_eq!(sticky_budget(60_000), Duration::from_secs(8));
+
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let _e = rt.enter();
+        let sh = Shared::new(config::parse(&cfg(1, "")).unwrap());
+        assert!(sh.sticky_for(2).is_none());
+        sh.note_ok(2, Method::Cf, Route::Cf, 321);
+        assert_eq!(sh.sticky_for(2), Some((Method::Cf, 321)));
+        assert!(sh.sticky_for(4).is_none(), "per DC");
+        let v: serde_json::Value = serde_json::from_str(&stats::json()).unwrap();
+        assert_eq!(v["dc_routes"]["2"]["method"], "cf");
+        sh.reset_pools(); // what network_changed() does
+        assert!(sh.sticky_for(2).is_none(), "network change must forget the remembered method");
     }
 }

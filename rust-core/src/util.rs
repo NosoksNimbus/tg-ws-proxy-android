@@ -225,29 +225,43 @@ fn sanitize_token(tok: &str) -> String {
 // ---- WebSocket frames ----------------------------------------------------------------------
 
 pub fn mask_in_place(data: &mut [u8], mask: [u8; 4]) {
-    for (i, b) in data.iter_mut().enumerate() {
+    // 8 bytes at a time; native-endian load/store keeps the byte order of the mask intact
+    let m8 = u64::from_ne_bytes([mask[0], mask[1], mask[2], mask[3], mask[0], mask[1], mask[2], mask[3]]);
+    let mut it = data.chunks_exact_mut(8);
+    for c in &mut it {
+        let v = u64::from_ne_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]) ^ m8;
+        c.copy_from_slice(&v.to_ne_bytes());
+    }
+    // the tail starts at a multiple of 8, so the mask phase restarts at 0
+    for (i, b) in it.into_remainder().iter_mut().enumerate() {
         *b ^= mask[i & 3];
     }
 }
 
+/// Appends a client (masked) frame to `out`: header, mask, then the payload masked as it is copied.
+pub fn build_frame_into(out: &mut Vec<u8>, op: u8, data: &[u8], mask: [u8; 4]) {
+    let n = data.len();
+    out.reserve(n + 14);
+    out.push(0x80 | op);
+    if n < 126 {
+        out.push(0x80 | n as u8);
+    } else if n < 65536 {
+        out.push(0x80 | 126);
+        out.extend_from_slice(&(n as u16).to_be_bytes());
+    } else {
+        out.push(0x80 | 127);
+        out.extend_from_slice(&(n as u64).to_be_bytes());
+    }
+    out.extend_from_slice(&mask);
+    let start = out.len();
+    out.extend_from_slice(data);
+    mask_in_place(&mut out[start..], mask);
+}
+
 /// A client (masked) frame.
 pub fn build_frame(op: u8, data: &[u8], mask: [u8; 4]) -> Vec<u8> {
-    let n = data.len();
-    let mut f = Vec::with_capacity(n + 14);
-    f.push(0x80 | op);
-    if n < 126 {
-        f.push(0x80 | n as u8);
-    } else if n < 65536 {
-        f.push(0x80 | 126);
-        f.extend_from_slice(&(n as u16).to_be_bytes());
-    } else {
-        f.push(0x80 | 127);
-        f.extend_from_slice(&(n as u64).to_be_bytes());
-    }
-    f.extend_from_slice(&mask);
-    let start = f.len();
-    f.extend_from_slice(data);
-    mask_in_place(&mut f[start..], mask);
+    let mut f = Vec::with_capacity(data.len() + 14);
+    build_frame_into(&mut f, op, data, mask);
     f
 }
 
@@ -267,37 +281,68 @@ impl MsgSplitter {
     }
 
     pub fn split(&mut self, chunk: &[u8], plain: &[u8]) -> Vec<Vec<u8>> {
+        let mut parts = Vec::new();
+        self.split_with(chunk, plain, |p| parts.push(p.to_vec()));
+        parts
+    }
+
+    /// Like `split`, but appends each packet to `out` as a masked binary WebSocket frame
+    /// (one random mask per frame). Returns the number of frames. No per-packet allocation.
+    pub fn split_frames(&mut self, chunk: &[u8], plain: &[u8], out: &mut Vec<u8>) -> usize {
+        let mut n = 0;
+        self.split_with(chunk, plain, |p| {
+            build_frame_into(out, 0x2, p, rand::random());
+            n += 1;
+        });
+        n
+    }
+
+    fn split_with(&mut self, chunk: &[u8], plain: &[u8], mut emit: impl FnMut(&[u8])) {
         if chunk.is_empty() {
-            return vec![];
+            return;
         }
         if self.disabled {
-            return vec![chunk.to_vec()];
+            emit(chunk);
+            return;
         }
-        self.cipher.extend_from_slice(chunk);
-        self.plain.extend_from_slice(plain);
-        let mut parts = Vec::new();
+        // Nothing buffered (the common case): parse the caller's slices directly and only copy
+        // the incomplete tail. Otherwise append to the carry-over buffers first.
+        let direct = self.cipher.is_empty();
+        if !direct {
+            self.cipher.extend_from_slice(chunk);
+            self.plain.extend_from_slice(plain);
+        }
+        let (c, p): (&[u8], &[u8]) = if direct { (chunk, plain) } else { (&self.cipher, &self.plain) };
         let mut offset = 0usize;
-        let buf_len = self.cipher.len();
+        let buf_len = c.len();
+        let mut give_up = false;
         while offset < buf_len {
-            match self.next_len(offset, buf_len - offset) {
+            match Self::next_len(self.proto, p, offset, buf_len - offset) {
                 None => break,
                 Some(0) => {
-                    parts.push(self.cipher[offset..].to_vec());
+                    emit(&c[offset..]);
                     offset = buf_len;
-                    self.disabled = true;
+                    give_up = true;
                     break;
                 }
                 Some(n) => {
-                    parts.push(self.cipher[offset..offset + n].to_vec());
+                    emit(&c[offset..offset + n]);
                     offset += n;
                 }
             }
         }
-        if offset > 0 {
+        if give_up {
+            self.disabled = true;
+        }
+        if direct {
+            if offset < buf_len {
+                self.cipher.extend_from_slice(&chunk[offset..]);
+                self.plain.extend_from_slice(&plain[offset..]);
+            }
+        } else if offset > 0 {
             self.cipher.drain(..offset);
             self.plain.drain(..offset);
         }
-        parts
     }
 
     pub fn flush(&mut self) -> Vec<Vec<u8>> {
@@ -310,18 +355,18 @@ impl MsgSplitter {
     }
 
     /// Some(n>0) = a full packet of n bytes; None = need more data; Some(0) = give up splitting.
-    fn next_len(&self, offset: usize, avail: usize) -> Option<usize> {
+    fn next_len(proto: u32, plain: &[u8], offset: usize, avail: usize) -> Option<usize> {
         if avail == 0 {
             return None;
         }
-        match self.proto {
+        match proto {
             PROTO_ABRIDGED => {
-                let first = self.plain[offset];
+                let first = plain[offset];
                 let (payload, header) = if first == 0x7F || first == 0xFF {
                     if avail < 4 {
                         return None;
                     }
-                    let p = &self.plain[offset + 1..offset + 4];
+                    let p = &plain[offset + 1..offset + 4];
                     ((p[0] as usize | (p[1] as usize) << 8 | (p[2] as usize) << 16) * 4, 4)
                 } else {
                     (((first & 0x7F) as usize) * 4, 1)
@@ -336,7 +381,7 @@ impl MsgSplitter {
                 if avail < 4 {
                     return None;
                 }
-                let p = &self.plain[offset..offset + 4];
+                let p = &plain[offset..offset + 4];
                 let payload = (u32::from_le_bytes([p[0], p[1], p[2], p[3]]) & 0x7FFF_FFFF) as usize;
                 if payload == 0 {
                     return Some(0);
@@ -393,5 +438,21 @@ mod tests {
         assert!(sp.split(&pkt[..5], &pkt[..5]).is_empty());
         let parts = sp.split(&pkt[5..], &pkt[5..]);
         assert_eq!(parts, vec![pkt.clone()]);
+    }
+
+    #[test]
+    fn mask_matches_naive_for_all_tails() {
+        let mask = [0x12, 0x34, 0x56, 0x78];
+        for n in 0..70usize {
+            let src: Vec<u8> = (0..n).map(|i| (i * 13 + 5) as u8).collect();
+            let mut fast = src.clone();
+            mask_in_place(&mut fast, mask);
+            let naive: Vec<u8> = src.iter().enumerate().map(|(i, b)| b ^ mask[i & 3]).collect();
+            assert_eq!(fast, naive, "len {n}");
+        }
+        let mut f = Vec::new();
+        build_frame_into(&mut f, 0x2, &[1, 2, 3], mask);
+        assert_eq!(f, build_frame(0x2, &[1, 2, 3], mask));
+        assert_eq!(&f[..2], &[0x82, 0x83]);
     }
 }

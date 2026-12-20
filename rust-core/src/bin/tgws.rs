@@ -105,6 +105,6 @@ fn main() {
     // periodic stats line, like the old core
     loop {
         std::thread::sleep(std::time::Duration::from_secs(60));
-        tgws_core::logbuf::log("INFO", format!("stats: {}", tgws_core::stats::json()));
+        tgws_core::logbuf::log("INFO", format!("stats: {} routes_now: {}", tgws_core::stats::json(), tgws_core::stats::active_routes_line()));
     }
 }
