@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde_json::Value;
 use sha2::Sha256;
 use tgws_core::fake_tls::{build_server_hello, set_profiled_len, verify_client_hello};
@@ -34,7 +34,7 @@ fn ks(c: &mut Ctr, n: usize) -> Vec<u8> {
 }
 
 fn hmac(secret: &[u8], parts: &[&[u8]]) -> [u8; 32] {
-    let mut m = <Hmac<Sha256> as Mac>::new_from_slice(secret).unwrap();
+    let mut m = <Hmac<Sha256> as KeyInit>::new_from_slice(secret).unwrap();
     for p in parts {
         m.update(p);
     }

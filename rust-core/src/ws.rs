@@ -133,6 +133,9 @@ impl ServerCertVerifier for NoVerify {
     }
 }
 
+// The ring provider is marked deprecated only because it lacks post-quantum key exchange;
+// that is irrelevant for the Telegram/Cloudflare endpoints we talk to.
+#[allow(deprecated)]
 fn provider() -> Arc<CryptoProvider> {
     static P: OnceLock<Arc<CryptoProvider>> = OnceLock::new();
     P.get_or_init(|| Arc::new(ring::default_provider())).clone()

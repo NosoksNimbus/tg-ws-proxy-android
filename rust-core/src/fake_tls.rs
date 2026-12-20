@@ -9,8 +9,8 @@ use std::sync::Mutex;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use hmac::{Hmac, Mac};
-use rand::{Rng, RngCore};
+use hmac::{Hmac, KeyInit, Mac};
+use rand::{Rng, RngExt};
 use sha2::Sha256;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
@@ -77,7 +77,7 @@ fn appdata_len() -> usize {
     if let Some(l) = *PROFILED_LEN.lock().unwrap_or_else(|p| p.into_inner()) {
         return l;
     }
-    rand::thread_rng().gen_range(FALLBACK_APPDATA.0..=FALLBACK_APPDATA.1)
+    rand::rng().random_range(FALLBACK_APPDATA.0..=FALLBACK_APPDATA.1)
 }
 
 // ---- ClientHello --------------------------------------------------------------------------
@@ -95,7 +95,7 @@ pub struct HelloInfo {
 }
 
 fn hmac(secret: &[u8], parts: &[&[u8]]) -> [u8; 32] {
-    let mut m = <HmacSha256 as Mac>::new_from_slice(secret).expect("hmac key");
+    let mut m = <HmacSha256 as KeyInit>::new_from_slice(secret).expect("hmac key");
     for p in parts {
         m.update(p);
     }
@@ -186,7 +186,7 @@ fn pick_suite(info: &HelloInfo) -> u16 {
 
 fn x25519_pub() -> [u8; 32] {
     let mut k = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut k);
+    rand::rng().fill_bytes(&mut k);
     k[31] &= 0x7f;
     k
 }
@@ -194,7 +194,7 @@ fn x25519_pub() -> [u8; 32] {
 fn server_key_share(info: &HelloInfo) -> (u16, Vec<u8>) {
     if info.key_shares.iter().any(|(g, l)| *g == GROUP_X25519MLKEM768 && *l == MLKEM768_CLIENT_SHARE) {
         let mut v = vec![0u8; MLKEM768_CT_LEN];
-        rand::thread_rng().fill_bytes(&mut v);
+        rand::rng().fill_bytes(&mut v);
         v.extend_from_slice(&x25519_pub());
         (GROUP_X25519MLKEM768, v)
     } else {
@@ -236,7 +236,7 @@ pub fn build_server_hello(secret: &[u8; 16], h: &Hello) -> Vec<u8> {
     resp.extend_from_slice(&[RECORD_APPDATA, 0x03, 0x03]);
     resp.extend_from_slice(&(alen as u16).to_be_bytes());
     let mut junk = vec![0u8; alen];
-    rand::thread_rng().fill_bytes(&mut junk);
+    rand::rng().fill_bytes(&mut junk);
     resp.extend_from_slice(&junk);
 
     let server_random = hmac(secret, &[&h.random, &resp]);
@@ -455,7 +455,7 @@ pub async fn accept(mut sock: TcpStream, first: u8, secret: &[u8; 16], domain: &
     let sh = build_server_hello(secret, &h);
     // Draw the jitter before awaiting: ThreadRng is not Send, so holding it across
     // the await would make this future unusable from tokio::spawn.
-    let jitter_ms = rand::thread_rng().gen_range(8..=24);
+    let jitter_ms = rand::rng().random_range(8..=24);
     tokio::time::sleep(Duration::from_millis(jitter_ms)).await;
     if sock.write_all(&sh).await.is_err() {
         return Accepted::Done;

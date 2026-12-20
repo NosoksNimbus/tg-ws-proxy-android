@@ -1,5 +1,5 @@
 //! Desktop command-line proxy (Windows / Linux / macOS), same options as the old Python version.
-use rand::RngCore;
+use rand::Rng;
 use serde_json::json;
 
 const HELP: &str = "\
@@ -69,7 +69,7 @@ fn main() {
     }
     if secret.is_empty() {
         let mut b = [0u8; 16];
-        rand::thread_rng().fill_bytes(&mut b);
+        rand::rng().fill_bytes(&mut b);
         secret = b.iter().map(|x| format!("{x:02x}")).collect();
     }
     if dc.is_empty() {

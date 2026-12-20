@@ -205,7 +205,7 @@ impl Shared {
     /// Connects to one of the available worker domains (shuffled).
     async fn worker_connect(&self, dc: u32, dst: &str) -> Option<WsConn> {
         let mut ds = self.workers_available();
-        ds.shuffle(&mut rand::thread_rng());
+        ds.shuffle(&mut rand::rng());
         let path = format!("/apiws?dst={dst}&dc={dc}");
         for wd in &ds {
             match self.cf_connect(wd, wd, &path).await {
@@ -341,7 +341,7 @@ impl Shared {
         };
         let current = self.cf_current.lock().ok().and_then(|m| m.get(&dc).cloned());
         let mut rest: Vec<String> = base.into_iter().filter(|d| Some(d) != current.as_ref()).collect();
-        rest.shuffle(&mut rand::thread_rng());
+        rest.shuffle(&mut rand::rng());
         let mut out = Vec::new();
         if let Some(c) = current {
             out.push(c);

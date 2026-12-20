@@ -50,7 +50,9 @@ fn tls_h2() -> Arc<ClientConfig> {
     C.get_or_init(|| {
         let mut roots = RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let mut c = ClientConfig::builder_with_provider(Arc::new(tokio_rustls::rustls::crypto::ring::default_provider()))
+        #[allow(deprecated)]
+        let provider = tokio_rustls::rustls::crypto::ring::default_provider();
+        let mut c = ClientConfig::builder_with_provider(Arc::new(provider))
             .with_safe_default_protocol_versions()
             .expect("tls versions")
             .with_root_certificates(roots)
@@ -82,7 +84,7 @@ impl H2Pool {
         if tls.get_ref().1.alpn_protocol() != Some(b"h2") {
             return Err("server did not negotiate HTTP/2".into());
         }
-        let (mut send, conn) = client::Builder::new()
+        let (send, conn) = client::Builder::new()
             .initial_window_size(4 * 1024 * 1024)
             .initial_connection_window_size(16 * 1024 * 1024)
             .handshake::<_, Bytes>(tls)

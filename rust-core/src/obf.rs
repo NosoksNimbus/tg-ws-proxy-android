@@ -1,7 +1,7 @@
 //! MTProto obfuscation: client handshake parsing, relay init generation, per-direction ciphers.
 use aes::Aes256;
 use ctr::cipher::{KeyIvInit, StreamCipher};
-use rand::RngCore;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 
 use crate::util::HANDSHAKE_LEN;
@@ -22,7 +22,7 @@ pub struct Ctr(Aes256Ctr);
 
 impl Ctr {
     pub fn new(key: &[u8], iv: &[u8]) -> Ctr {
-        Ctr(Aes256Ctr::new(key.into(), iv.into()))
+        Ctr(Aes256Ctr::new_from_slices(key, iv).expect("AES-256-CTR key/iv length"))
     }
     pub fn apply(&mut self, data: &mut [u8]) {
         self.0.apply_keystream(data);
@@ -63,7 +63,7 @@ pub fn try_handshake(hs: &[u8; HANDSHAKE_LEN], secret: &[u8; 16]) -> Option<Hand
 
 /// The 64-byte obfuscated init we send to Telegram.
 pub fn generate_relay_init(tag: [u8; 4], dc_idx: i16) -> [u8; HANDSHAKE_LEN] {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut rnd = [0u8; HANDSHAKE_LEN];
     loop {
         rng.fill_bytes(&mut rnd);
