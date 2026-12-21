@@ -61,9 +61,13 @@ private fun TabColumn(content: @Composable () -> Unit) {
 // ================================= Home =====================================================
 
 @Composable
-fun HomeScreen(vm: MainViewModel) {
+fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}) {
     TabColumn {
-        ScreenTitle(stringResource(R.string.app_name))
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.app_name), color = G.text, fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            IconSquareButton(R.drawable.ic_more_horiz, stringResource(R.string.menu), onOpenMenu, size = 44.dp)
+        }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             PowerOrb(vm.runState, onClick = { vm.toggle() })
             GapH(8.dp)
@@ -74,7 +78,7 @@ fun HomeScreen(vm: MainViewModel) {
                     RunState.ERROR -> R.string.state_error
                     RunState.OFF -> R.string.state_off
                 }),
-                color = G.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                color = G.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Hint(vm.statusHint, Modifier.padding(top = 4.dp).fillMaxWidth(),
                 center = true)
             if (vm.runState == RunState.ERROR) {
@@ -96,7 +100,7 @@ fun HomeScreen(vm: MainViewModel) {
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Rate(R.drawable.ic_arrow_down, vm.downRate, G.cyan)
-                Rate(R.drawable.ic_arrow_up, vm.upRate, G.pink)
+                Rate(R.drawable.ic_arrow_up, vm.upRate, G.violet)
             }
             GapH(10.dp)
             Spark(vm.history, Modifier.fillMaxWidth().height(64.dp))
@@ -111,8 +115,10 @@ fun HomeScreen(vm: MainViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassButton(
                 stringResource(R.string.open_in_telegram), { vm.openInTelegram() },
-                Modifier.weight(1f), primary = true)
-            GlassButton(stringResource(R.string.copy_link), { vm.copyLink() }, Modifier.weight(1f))
+                Modifier.weight(1f).height(52.dp), primary = true)
+            // TODO(stage 2): QR screen; for now it behaves like the primary button.
+            IconSquareButton(R.drawable.ic_qr, stringResource(R.string.qr_show), { vm.openInTelegram() })
+            IconSquareButton(R.drawable.ic_copy, stringResource(R.string.copy_link_desc), { vm.copyLink() })
         }
     }
 }
@@ -208,9 +214,9 @@ fun NetworkScreen(vm: MainViewModel, onOpenWarp: () -> Unit = {}) {
 }
 
 @Composable
-private fun DetailHeader(title: String, onBack: () -> Unit) {
+fun DetailHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val back = stringResource(R.string.back)
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(44.dp).clip(CircleShape)
                 .clickable(onClick = onBack)
@@ -220,7 +226,7 @@ private fun DetailHeader(title: String, onBack: () -> Unit) {
             Text("←", color = G.text, fontSize = 24.sp)
         }
         GapW(8.dp)
-        Text(title, color = G.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = G.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -228,7 +234,7 @@ private fun DetailHeader(title: String, onBack: () -> Unit) {
 @Composable
 private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -532,7 +538,6 @@ fun SettingsScreen(vm: MainViewModel) {
 fun MoreScreen(vm: MainViewModel, onExport: () -> Unit, onImport: () -> Unit, onHelp: () -> Unit = {}) {
     val f = vm.form
     TabColumn {
-        ScreenTitle(stringResource(R.string.tab_more))
 
         GlassButton(stringResource(R.string.help_button), onHelp, Modifier.fillMaxWidth())
         GapH(16.dp)

@@ -59,10 +59,6 @@ import kotlinx.coroutines.withContext
 import org.flowseal.tgwsproxy.R
 import org.flowseal.tgwsproxy.WarpManager
 
-private val WARP_GREEN = Color(0xFF3DDC84)
-private val WARP_YELLOW = Color(0xFFFFC107)
-private val WARP_RED = Color(0xFFFF5252)
-private val WARP_GREY = Color(0xFF9AA0A6)
 
 // ============================ status summary ==============================================
 
@@ -99,17 +95,17 @@ fun WarpStatusCard() {
     val verdict: String
     when (st) {
         WarpManager.Status.UP -> {
-            color = if (noHandshake) WARP_YELLOW else WARP_GREEN
+            color = if (noHandshake) G.amber else G.mint
             verdict = stringResource(if (noHandshake) R.string.warp_v_up_wait else R.string.warp_v_up)
         }
-        WarpManager.Status.ERROR -> { color = WARP_RED; verdict = stringResource(R.string.warp_v_error) }
-        WarpManager.Status.WAITING -> { color = WARP_YELLOW; verdict = stringResource(R.string.warp_v_wait) }
-        WarpManager.Status.CONNECTING -> { color = WARP_YELLOW; verdict = stringResource(R.string.warp_v_connecting) }
-        WarpManager.Status.NEED_PERMISSION -> { color = WARP_YELLOW; verdict = stringResource(R.string.warp_v_perm) }
-        WarpManager.Status.PAUSED_VPN -> { color = WARP_YELLOW; verdict = stringResource(R.string.warp_v_paused) }
-        WarpManager.Status.NO_APPS -> { color = WARP_YELLOW; verdict = stringResource(R.string.warp_v_noapps) }
-        WarpManager.Status.NO_CONFIG -> { color = WARP_GREY; verdict = stringResource(R.string.warp_v_noconfig) }
-        WarpManager.Status.OFF -> { color = WARP_GREY; verdict = stringResource(R.string.warp_v_off) }
+        WarpManager.Status.ERROR -> { color = G.danger; verdict = stringResource(R.string.warp_v_error) }
+        WarpManager.Status.WAITING -> { color = G.amber; verdict = stringResource(R.string.warp_v_wait) }
+        WarpManager.Status.CONNECTING -> { color = G.amber; verdict = stringResource(R.string.warp_v_connecting) }
+        WarpManager.Status.NEED_PERMISSION -> { color = G.amber; verdict = stringResource(R.string.warp_v_perm) }
+        WarpManager.Status.PAUSED_VPN -> { color = G.amber; verdict = stringResource(R.string.warp_v_paused) }
+        WarpManager.Status.NO_APPS -> { color = G.amber; verdict = stringResource(R.string.warp_v_noapps) }
+        WarpManager.Status.NO_CONFIG -> { color = G.textDim; verdict = stringResource(R.string.warp_v_noconfig) }
+        WarpManager.Status.OFF -> { color = G.textDim; verdict = stringResource(R.string.warp_v_off) }
     }
     val detail: String? = when (st) {
         WarpManager.Status.UP, WarpManager.Status.CONNECTING -> null
@@ -220,7 +216,7 @@ fun WarpConfigsCard() {
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Dot(if (active) WARP_GREEN else G.tint.copy(alpha = 0.3f))
+                    Dot(if (active) G.mint else G.tint.copy(alpha = 0.3f))
                     GapW(12.dp)
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -380,10 +376,10 @@ private fun AppPickerDialog(initial: Set<String>, onDone: (Set<String>) -> Unit,
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val shape = RoundedCornerShape(28.dp)
+        val shape = RoundedCornerShape(20.dp)
         Column(
             Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)
-                .clip(shape).background(G.bg).border(1.dp, G.tint.copy(alpha = 0.25f), shape)
+                .clip(shape).background(G.surface).border(1.dp, G.border, shape)
                 .padding(16.dp),
         ) {
             SectionTitle(stringResource(R.string.warp_apps_title))

@@ -142,7 +142,7 @@
     <string name="verdict_filtered">Обычные сайты открываются, а Telegram и Cloudflare — нет. Похоже, сеть фильтрует эти адреса. Включите WARP ниже или смените сеть.</string>
     <string name="save">Сохранить</string>
     <string name="theme_title">Тема</string>
-    <string name="theme_glass">Жидкое стекло</string>
+    <string name="theme_glass">Тёмная</string>
     <string name="theme_gta">GTA VI</string>
     <string name="theme_amoled">AMOLED чёрная</string>
     <string name="theme_light">Светлая</string>
@@ -275,4 +275,7 @@
     <string name="traffic_row_sub">За 7 дней: ↓ %1$s  ↑ %2$s</string>
     <string name="warp_suggest">Попробуйте WARP</string>
     <string name="warp_suggest_open">Открыть</string>
+    <string name="menu">Меню</string>
+    <string name="qr_show">Показать QR-код</string>
+    <string name="copy_link_desc">Скопировать ссылку</string>
 </resources>

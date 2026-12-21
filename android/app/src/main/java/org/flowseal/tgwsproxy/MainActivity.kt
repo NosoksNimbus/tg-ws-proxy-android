@@ -19,9 +19,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 import org.flowseal.tgwsproxy.ui.Onboarding
 import org.flowseal.tgwsproxy.ui.PowerSave
 import android.content.BroadcastReceiver
@@ -35,6 +33,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.background
+import org.flowseal.tgwsproxy.ui.DetailHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,7 +57,6 @@ import org.flowseal.tgwsproxy.ui.Themes
 import org.flowseal.tgwsproxy.ui.GlassBackground
 import org.flowseal.tgwsproxy.ui.GlassNav
 import org.flowseal.tgwsproxy.ui.HomeScreen
-import org.flowseal.tgwsproxy.ui.MoreScreen
 import org.flowseal.tgwsproxy.ui.NavItem
 import org.flowseal.tgwsproxy.ui.NetworkScreen
 import org.flowseal.tgwsproxy.ui.SettingsScreen
@@ -106,8 +106,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = G.cyan, background = G.bg, surface = G.bg, onSurface = G.text)
+                colorScheme = (if (Themes.palette.dark) darkColorScheme() else lightColorScheme()).copy(
+                    primary = G.cyan, background = G.bg, surface = G.surface, onSurface = G.text)
             ) { App() }
         }
     }
@@ -115,10 +115,11 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun App() {
-        val pager = rememberPagerState { 5 }
+        val pager = rememberPagerState { 4 }
         val scope = rememberCoroutineScope()
         var showHelp by rememberSaveable { mutableStateOf(!Settings.onboardingDone(this@MainActivity)) }
-        LaunchedEffect(pager.currentPage) { vm.logVisible = pager.currentPage == 4 }
+        var showLog by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(showLog) { vm.logVisible = showLog }
         val light = !Themes.palette.dark
         LaunchedEffect(light) {
             val bar = if (light) SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb())
@@ -138,9 +139,8 @@ class MainActivity : ComponentActivity() {
         val items = listOf(
             NavItem(stringResource(R.string.tab_home), R.drawable.ic_nav_home),
             NavItem(stringResource(R.string.tab_network), R.drawable.ic_nav_network),
-            NavItem(stringResource(R.string.tab_settings), R.drawable.ic_nav_settings),
             NavItem(stringResource(R.string.tab_warp), R.drawable.ic_nav_warp),
-            NavItem(stringResource(R.string.tab_more), R.drawable.ic_nav_more),
+            NavItem(stringResource(R.string.tab_settings), R.drawable.ic_nav_settings),
         )
 
         Box(Modifier.fillMaxSize()) {
@@ -150,25 +150,12 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize().statusBarsPadding(),
                 beyondViewportPageCount = 1,
             ) { page ->
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    // pages shrink and fade a little while they slide, for a soft "card deck" feel
-                    val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
-                        .absoluteValue.coerceIn(0f, 1f)
-                    alpha = 1f - 0.6f * off
-                    val sc = 1f - 0.07f * off
-                    scaleX = sc
-                    scaleY = sc
-                }) {
+                Box(Modifier.fillMaxSize()) {
                     when (page) {
-                        0 -> HomeScreen(vm)
-                        1 -> NetworkScreen(vm, onOpenWarp = { scope.launch { pager.animateScrollToPage(3) } })
-                        2 -> SettingsScreen(vm)
-                        3 -> WarpScreen(vm)
-                        else -> MoreScreen(
-                            vm,
-                            onExport = { export.launch("tg-ws-proxy-settings.json") },
-                            onImport = { import.launch(arrayOf("*/*")) },
-                            onHelp = { showHelp = true })
+                        0 -> HomeScreen(vm, onOpenMenu = { showLog = true })
+                        1 -> NetworkScreen(vm, onOpenWarp = { scope.launch { pager.animateScrollToPage(2) } })
+                        2 -> WarpScreen(vm)
+                        else -> SettingsScreen(vm)
                     }
                 }
             }
@@ -177,7 +164,21 @@ class MainActivity : ComponentActivity() {
                 items, pager.currentPage + pager.currentPageOffsetFraction,
                 { scope.launch { pager.animateScrollToPage(it) } },
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 14.dp).fillMaxWidth())
+                    .padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth())
+            if (showLog) {
+                Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding().navigationBarsPadding()) {
+                    androidx.activity.compose.BackHandler { showLog = false }
+                    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                        DetailHeader(stringResource(R.string.tab_more), { showLog = false },
+                            Modifier.padding(horizontal = 20.dp))
+                        MoreScreen(
+                            vm,
+                            onExport = { export.launch("tg-ws-proxy-settings.json") },
+                            onImport = { import.launch(arrayOf("*/*")) },
+                            onHelp = { showHelp = true })
+                    }
+                }
+            }
             if (showHelp) {
                 Onboarding(
                     onBattery = { vm.requestIgnoreBattery() },
