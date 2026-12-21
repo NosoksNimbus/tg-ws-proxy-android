@@ -36,10 +36,17 @@ object TrafficStore {
 
     fun month(ctx: Context): Totals = sum(ctx, day().substring(0, 6))
 
-    private fun sum(ctx: Context, prefix: String): Totals {
+    /** Totals for the last 7 days including today. */
+    fun week(ctx: Context): Totals {
+        val fmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+        val days = (0 until 7).map { fmt.format(Date(System.currentTimeMillis() - it * 86_400_000L)) }.toSet()
+        return sum(ctx, "") { days.contains(it.substringBefore('.')) }
+    }
+
+    private fun sum(ctx: Context, prefix: String, accept: (String) -> Boolean = { true }): Totals {
         var md = 0L; var mu = 0L; var wd = 0L; var wu = 0L
         for ((k, v) in prefs(ctx).all) {
-            if (!k.startsWith(prefix) || v !is Long) continue
+            if (!k.startsWith(prefix) || v !is Long || !accept(k)) continue
             when (k.substring(k.indexOf('.') + 1)) {
                 "m.d" -> md += v
                 "m.u" -> mu += v

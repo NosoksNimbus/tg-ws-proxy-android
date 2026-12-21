@@ -262,4 +262,17 @@
     <string name="battery_mode_off">Выкл</string>
     <string name="error_hint">Не подключается? Откройте вкладку «Сеть» → «Проверить связь».</string>
     <string name="power_toggle">Включить или выключить прокси</string>
+    <string name="back">Назад</string>
+    <string name="net_summary_title">Сейчас</string>
+    <string name="net_sum_off">Прокси выключен</string>
+    <string name="net_sum_ws">Напрямую по WebSocket</string>
+    <string name="net_sum_cf">Идём через Cloudflare — прямой путь закрыт. Работает, но медленнее</string>
+    <string name="net_sum_idle">Прокси включён, активных соединений нет</string>
+    <string name="net_row_traffic">Трафик и история</string>
+    <string name="check_row_never">Ещё не проверялось</string>
+    <string name="check_row_sub">%1$d из %2$d путей · %3$s</string>
+    <string name="check_row_today">сегодня %1$s</string>
+    <string name="traffic_row_sub">За 7 дней: ↓ %1$s  ↑ %2$s</string>
+    <string name="warp_suggest">Попробуйте WARP</string>
+    <string name="warp_suggest_open">Открыть</string>
 </resources>

@@ -262,4 +262,17 @@
     <string name="battery_mode_off">Off</string>
     <string name="error_hint">Cannot connect? Open the Network tab → Check connection.</string>
     <string name="power_toggle">Turn the proxy on or off</string>
+    <string name="back">Back</string>
+    <string name="net_summary_title">Right now</string>
+    <string name="net_sum_off">Proxy is off</string>
+    <string name="net_sum_ws">Directly over WebSocket</string>
+    <string name="net_sum_cf">Going through Cloudflare — the direct path is blocked. Works, but slower</string>
+    <string name="net_sum_idle">Proxy is on, no active connections</string>
+    <string name="net_row_traffic">Traffic and history</string>
+    <string name="check_row_never">Not checked yet</string>
+    <string name="check_row_sub">%1$d of %2$d routes · %3$s</string>
+    <string name="check_row_today">today %1$s</string>
+    <string name="traffic_row_sub">Last 7 days: ↓ %1$s  ↑ %2$s</string>
+    <string name="warp_suggest">Try WARP</string>
+    <string name="warp_suggest_open">Open</string>
 </resources>

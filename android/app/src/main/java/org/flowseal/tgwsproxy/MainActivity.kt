@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
                 }) {
                     when (page) {
                         0 -> HomeScreen(vm)
-                        1 -> NetworkScreen(vm)
+                        1 -> NetworkScreen(vm, onOpenWarp = { scope.launch { pager.animateScrollToPage(3) } })
                         2 -> SettingsScreen(vm)
                         3 -> WarpScreen(vm)
                         else -> MoreScreen(
