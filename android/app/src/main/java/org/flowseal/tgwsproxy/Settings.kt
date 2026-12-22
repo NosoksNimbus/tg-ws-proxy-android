@@ -52,6 +52,13 @@ object Settings {
         }
         return saved ?: DEFAULT_DC_IP
     }
+    fun lastSession(ctx: Context): LastSession? {
+        val p = prefs(ctx)
+        if (!p.contains("ls_ms")) return null
+        return LastSession(p.getLong("ls_ms", 0L), p.getLong("ls_bytes", 0L), p.getInt("ls_err", 0))
+    }
+    fun setLastSession(ctx: Context, s: LastSession) = prefs(ctx).edit()
+        .putLong("ls_ms", s.durationMs).putLong("ls_bytes", s.bytes).putInt("ls_err", s.errors).apply()
     fun onboardingDone(ctx: Context): Boolean = prefs(ctx).getBoolean("onboarding_done", false)
     fun setOnboardingDone(ctx: Context, v: Boolean) =
         prefs(ctx).edit().putBoolean("onboarding_done", v).apply()

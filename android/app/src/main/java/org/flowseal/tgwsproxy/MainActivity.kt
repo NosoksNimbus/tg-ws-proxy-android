@@ -56,7 +56,6 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import org.flowseal.tgwsproxy.ui.AppTheme
 import org.flowseal.tgwsproxy.ui.G
-import org.flowseal.tgwsproxy.ui.NavFade
 import org.flowseal.tgwsproxy.ui.Themes
 import org.flowseal.tgwsproxy.ui.GlassBackground
 import org.flowseal.tgwsproxy.ui.GlassNav
@@ -113,7 +112,12 @@ class MainActivity : ComponentActivity() {
                 typography = org.flowseal.tgwsproxy.ui.AppTypography,
                 colorScheme = (if (Themes.palette.dark) darkColorScheme() else lightColorScheme()).copy(
                     primary = G.cyan, background = G.bg, surface = G.surface, onSurface = G.text)
-            ) { App() }
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(
+                        fontFamily = org.flowseal.tgwsproxy.ui.InterFamily, color = G.text)
+                ) { App() }
+            }
         }
     }
 
@@ -158,7 +162,8 @@ class MainActivity : ComponentActivity() {
             ) { page ->
                 Box(Modifier.fillMaxSize()) {
                     when (page) {
-                        0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 })
+                        0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 },
+                            onOpenNetwork = { scope.launch { pager.animateScrollToPage(1) } })
                         1 -> NetworkScreen(vm, onOpenWarp = { scope.launch { pager.animateScrollToPage(2) } })
                         2 -> WarpScreen(vm, onOpenStates = { overlay = 5 })
                         else -> SettingsScreen(vm,
@@ -166,12 +171,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            NavFade(Modifier.align(Alignment.BottomCenter))
             GlassNav(
                 items, pager.currentPage + pager.currentPageOffsetFraction,
                 { scope.launch { pager.animateScrollToPage(it) } },
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth())
             if (overlay != 0) {
                 Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding().navigationBarsPadding()) {
                     when (overlay) {

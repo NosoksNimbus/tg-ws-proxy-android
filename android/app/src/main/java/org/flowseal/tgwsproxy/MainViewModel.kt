@@ -71,6 +71,9 @@ class RouteCounts(val ws: Int, val worker: Int, val cf: Int, val tcp: Int, val h
 /** Last working upstream method for one DC; [ms] < 0 = unknown. */
 class DcRoute(val dc: Int, val method: String, val ms: Int)
 
+/** Summary of the previous proxy run, shown on the stopped home screen. */
+class LastSession(val durationMs: Long, val bytes: Long, val errors: Int)
+
 class TrafficTotals(
     val todayMobile: String, val todayWifi: String,
     val monthMobile: String, val monthWifi: String,
@@ -88,6 +91,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var downRate by mutableStateOf<String?>(null); private set
     var upRate by mutableStateOf<String?>(null); private set
     val history = mutableStateListOf<Float>()
+    val upHistory = mutableStateListOf<Float>()
+    var lastSession by mutableStateOf<LastSession?>(null); private set
     var diagLine by mutableStateOf(""); private set
     var routesActive by mutableStateOf(RouteCounts.EMPTY); private set
     var routesTotal by mutableStateOf(RouteCounts.EMPTY); private set
@@ -122,8 +127,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastDown = -1L
     private var lastUp = -1L
     private var lastT = 0L
+    private var sessionStart = 0L
+    private var sessionBytes = 0L
+    private var sessionErrors = 0
 
     init {
+        lastSession = Settings.lastSession(ctx)
         loadForm()
         renderUpdate()
         refreshTotals()
@@ -342,7 +351,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val link = Settings.link(ctx)
         val sec = Settings.secret(ctx)
         shareLinkText = link
-        shareLinkMasked = link.replace(sec, "\u2022".repeat(8))
+        // Concept: "secret=ee" + 8 bullets + last four characters.
+        val head = link.substringBefore("secret=") + "secret="
+        val value = link.substringAfter("secret=")
+        shareLinkMasked = head + value.take(2) + "\u2022".repeat(8) + value.takeLast(4)
     }
 
     /** Saves the form (so the link matches the proxy) and refreshes the share link. */
@@ -578,8 +590,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun applyStats(st: JSONObject?) {
         if (st == null) {
-            if (lastT != 0L) history.clear()
+            if (lastT != 0L) { history.clear(); upHistory.clear() }
             lastT = 0L
+            if (sessionStart > 0L) {
+                // The proxy just stopped: remember how the run went.
+                val s = LastSession(System.currentTimeMillis() - sessionStart, sessionBytes, sessionErrors)
+                Settings.setLastSession(ctx, s)
+                lastSession = s
+                sessionStart = 0L
+            }
             downRate = null
             upRate = null
             diagLine = str(R.string.diag_off)
@@ -600,6 +619,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.nanoTime()
         val down = st.optLong("down")
         val up = st.optLong("up")
+        if (sessionStart == 0L) sessionStart = System.currentTimeMillis()
+        sessionBytes = down + up
+        sessionErrors = st.optInt("errors")
         if (lastT != 0L) {
             val dt = (now - lastT) / 1e9
             if (dt > 0.2) {
@@ -612,6 +634,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     history.add(dRate.toFloat())
                 }
                 while (history.size > 60) history.removeAt(0)
+                upHistory.add(uRate.toFloat())
+                while (upHistory.size > 60) upHistory.removeAt(0)
             }
         }
         lastT = now
@@ -625,9 +649,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun fmtRate(bps: Double): String = when {
-        bps >= 1_048_576 -> String.format("%.1f MB/s", bps / 1_048_576)
-        bps >= 1024 -> String.format("%.0f KB/s", bps / 1024)
-        else -> String.format("%.0f B/s", bps)
+        bps >= 1_048_576 -> String.format(java.util.Locale.getDefault(), str(R.string.rate_mb), bps / 1_048_576)
+        bps >= 1024 -> String.format(java.util.Locale.getDefault(), str(R.string.rate_kb), bps / 1024)
+        else -> String.format(java.util.Locale.getDefault(), str(R.string.rate_b), bps)
     }
 
     // ================================ updates ================================================

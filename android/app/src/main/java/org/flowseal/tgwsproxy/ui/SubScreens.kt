@@ -80,7 +80,7 @@ fun AdvancedScreen(vm: MainViewModel, onBack: () -> Unit) {
 
 // ================================= System ===================================================
 
-private fun batteryOptimizationIgnored(ctx: Context): Boolean =
+internal fun batteryOptimizationIgnored(ctx: Context): Boolean =
     ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) ?: false
 
 @Composable

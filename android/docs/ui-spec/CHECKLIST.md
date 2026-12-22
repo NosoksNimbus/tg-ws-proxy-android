@@ -1,0 +1,17 @@
+# Checklist: spec value -> implementation (ui/ = app/src/main/java/org/flowseal/tgwsproxy/ui)
+- Palette hexes (dark) -> ui/Glass.kt darkPalette
+- Header h56/pt16, logo 32 r10, name 17, menu 44 r14 -> ui/HomeScreen.kt HomeScreen
+- Orb ring 220-unit, arc 570/616, disc 120 inset 35, icon 48 -> ui/Glass.kt PowerOrb
+- Pill 5/12 r999 gap8 13/600 -> Glass.kt StatusPill; states in HomeScreen.kt Hero
+- Title 26/32 Manrope 800, sub 14/20 -> HomeScreen.kt Hero
+- Stat cards r18 12/14, label 12, icon 14, value 21, spark 18 -> HomeScreen.kt StatCard, Glass.kt Spark
+- Route card, diagram 68/56x36, bar h3, DC tiles 6/8 11/15 -> HomeScreen.kt RouteCard/DcTile, Glass.kt TintTile
+- Buttons 52/r16 gap 10, icon buttons 52 r16 -> Glass.kt PrimaryButton/IconSquareButton; HomeScreen.kt HomeScreen
+- Last session card + tiles 7/10 r12 -> HomeScreen.kt LastSessionCard/SessionTile
+- Battery warning card/button -> Glass.kt WarnCard/WarnButton; HomeScreen.kt BatteryWarning
+- Nav left/right/bottom16 h64 r24 pad6 gap4 item r18 -> Glass.kt GlassNav; MainActivity.kt
+- Toggle 48x28 knob 22 inset 3 -> Glass.kt GlassToggle
+- Segmented 3 pad r14 h38 r11 -> Glass.kt GlassSegmented
+- List rows/dividers #1E2A44 -> Glass.kt ListRow
+- Sheet r28, border-top, handle 40x4, h694, pad 12/20/20, scrim #070C16 -> ui/ShareSheet.kt ShareSheet
+- QR card pad14 r20 188 -> ShareSheet.kt QrView; link box, buttons, danger, hint -> ShareSheet.kt

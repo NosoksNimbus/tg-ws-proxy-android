@@ -7,7 +7,7 @@
     <string name="state_on">Connected</string>
     <string name="state_starting">Starting…</string>
     <string name="state_error">Error</string>
-    <string name="state_off_hint">Tap the button to start the proxy</string>
+    <string name="state_off_hint">Tap the power button to start</string>
     <string name="state_on_hint">Telegram → 127.0.0.1:%1$d</string>
     <string name="chip_core">core %1$s</string>
 
@@ -335,4 +335,32 @@
     <string name="route_best">Fastest: %1$s · %2$d ms</string>
     <string name="quiet_check">Quiet self-check</string>
     <string name="quiet_check_hint">While the proxy runs on Wi-Fi with the screen on, checks the connection in the background at most every 10 minutes. No notifications; only the last-check result is updated.</string>
+    <string name="rate_b">%1$.0f B/s</string>
+    <string name="rate_kb">%1$.0f KB/s</string>
+    <string name="rate_mb">%1$.1f MB/s</string>
+    <string name="size_b">%1$d B</string>
+    <string name="size_kb">%1$.0f KB</string>
+    <string name="size_mb">%1$.0f MB</string>
+    <string name="size_gb">%1$.2f GB</string>
+    <string name="home_title_on">Telegram is protected</string>
+    <string name="home_title_off">Proxy is off</string>
+    <string name="pill_stopped">Stopped</string>
+    <string name="home_via_ws">Directly over WebSocket · %1$d ms to DC%2$d</string>
+    <string name="home_via_cf">Via Cloudflare · %1$d ms to DC%2$d</string>
+    <string name="home_via_tcp">TCP only · %1$d ms to DC%2$d</string>
+    <string name="home_via_h2">HTTP/2 · %1$d ms to DC%2$d</string>
+    <string name="stat_down">Download</string>
+    <string name="stat_up">Upload</string>
+    <string name="route_more">Details</string>
+    <string name="sess_title">Last session</string>
+    <string name="sess_len">Lasted</string>
+    <string name="sess_traffic">Traffic</string>
+    <string name="sess_errors">Errors</string>
+    <string name="dur_h_m">%1$d h %2$d min</string>
+    <string name="dur_m">%1$d min</string>
+    <string name="dur_s">under a minute</string>
+    <string name="battery_warn_title">Android may stop the proxy</string>
+    <string name="battery_warn_body">Battery optimization closes background services. Turn it off for this app.</string>
+    <string name="battery_warn_btn">Disable optimization</string>
+    <string name="start_proxy">Start proxy</string>
 </resources>

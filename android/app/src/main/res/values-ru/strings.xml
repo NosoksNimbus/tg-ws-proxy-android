@@ -7,7 +7,7 @@
     <string name="state_on">Работает</string>
     <string name="state_starting">Запуск…</string>
     <string name="state_error">Ошибка</string>
-    <string name="state_off_hint">Нажмите кнопку, чтобы запустить прокси</string>
+    <string name="state_off_hint">Нажмите на кнопку питания, чтобы запустить</string>
     <string name="state_on_hint">Telegram → 127.0.0.1:%1$d</string>
     <string name="chip_core">ядро %1$s</string>
 
@@ -335,4 +335,32 @@
     <string name="route_best">Быстрее всего: %1$s · %2$d мс</string>
     <string name="quiet_check">Тихая самопроверка</string>
     <string name="quiet_check_hint">Пока прокси работает по Wi-Fi и экран включён, не чаще раза в 10 минут проверяет соединение в фоне. Без уведомлений; обновляется только результат последней проверки.</string>
+    <string name="rate_b">%1$.0f Б/с</string>
+    <string name="rate_kb">%1$.0f КБ/с</string>
+    <string name="rate_mb">%1$.1f МБ/с</string>
+    <string name="size_b">%1$d Б</string>
+    <string name="size_kb">%1$.0f КБ</string>
+    <string name="size_mb">%1$.0f МБ</string>
+    <string name="size_gb">%1$.2f ГБ</string>
+    <string name="home_title_on">Telegram под защитой</string>
+    <string name="home_title_off">Прокси выключен</string>
+    <string name="pill_stopped">Остановлен</string>
+    <string name="home_via_ws">Напрямую по WebSocket · %1$d мс до DC%2$d</string>
+    <string name="home_via_cf">Через Cloudflare · %1$d мс до DC%2$d</string>
+    <string name="home_via_tcp">Только TCP · %1$d мс до DC%2$d</string>
+    <string name="home_via_h2">HTTP/2 · %1$d мс до DC%2$d</string>
+    <string name="stat_down">Загрузка</string>
+    <string name="stat_up">Отдача</string>
+    <string name="route_more">Подробнее</string>
+    <string name="sess_title">Прошлый сеанс</string>
+    <string name="sess_len">Длился</string>
+    <string name="sess_traffic">Трафик</string>
+    <string name="sess_errors">Ошибок</string>
+    <string name="dur_h_m">%1$d ч %2$d мин</string>
+    <string name="dur_m">%1$d мин</string>
+    <string name="dur_s">меньше минуты</string>
+    <string name="battery_warn_title">Android может остановить прокси</string>
+    <string name="battery_warn_body">Оптимизация батареи закрывает фоновые службы. Отключите её для этого приложения.</string>
+    <string name="battery_warn_btn">Отключить оптимизацию</string>
+    <string name="start_proxy">Запустить прокси</string>
 </resources>
