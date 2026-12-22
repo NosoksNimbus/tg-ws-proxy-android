@@ -129,7 +129,7 @@ impl H2Pool {
     async fn open_inner(&self, dc: u32, domains: &[String], label: &str) -> Option<Channel> {
         for d in domains {
             let host = format!("kws{dc}.{d}");
-            let cooling = self.failed_until.lock().ok().and_then(|m| m.get(&host).cloned()).map_or(false, |t| Instant::now() < t);
+            let cooling = self.failed_until.lock().ok().and_then(|m| m.get(&host).cloned()).is_some_and(|t| Instant::now() < t);
             if cooling {
                 continue;
             }
@@ -225,7 +225,7 @@ async fn post(send: &SendRequest<Bytes>, host: &str, body: Vec<u8>, rec: &Atomic
         if st != 200 {
             return Err(ReqErr::Other(format!("CF /api HTTP {st}")));
         }
-        if resp.headers().get("content-type").and_then(|v| v.to_str().ok()).map_or(false, |v| v.to_ascii_lowercase().contains("text/html")) {
+        if resp.headers().get("content-type").and_then(|v| v.to_str().ok()).is_some_and(|v| v.to_ascii_lowercase().contains("text/html")) {
             return Err(ReqErr::Other("CF /api returned HTML instead of MTProto".into()));
         }
         rec.store(true, Ordering::Relaxed);
@@ -241,7 +241,7 @@ async fn post(send: &SendRequest<Bytes>, host: &str, body: Vec<u8>, rec: &Atomic
             out.extend_from_slice(&chunk);
             touch(progress);
         }
-        if !out.is_empty() && out.len() % 4 != 0 {
+        if !out.is_empty() && !out.len().is_multiple_of(4) {
             return Err(ReqErr::Other("CF /api response is not an aligned MTProto packet".into()));
         }
         if out.len() == 4 {
@@ -256,7 +256,7 @@ async fn post(send: &SendRequest<Bytes>, host: &str, body: Vec<u8>, rec: &Atomic
 }
 
 fn encode_reply(body: &[u8], tag: [u8; 4]) -> Option<Vec<u8>> {
-    if body.is_empty() || body.len() % 4 != 0 || body.len() > MAX_PACKET {
+    if body.is_empty() || !body.len().is_multiple_of(4) || body.len() > MAX_PACKET {
         return None;
     }
     if tag == TAG_ABRIDGED {
@@ -309,7 +309,7 @@ async fn read_packet<R: AsyncReadExt + Unpin>(r: &mut R, ctx: &mut Ctr, tag: [u8
         }
         body.truncate(packet_len);
     }
-    if body.len() % 4 != 0 || body.len() > MAX_PACKET {
+    if !body.len().is_multiple_of(4) || body.len() > MAX_PACKET {
         return Err("invalid native packet alignment or size".into());
     }
     Ok(body)
@@ -402,7 +402,7 @@ impl State {
 
     fn overdue(&self, p: &Packet, now: Instant) -> bool {
         p.originals.iter().any(|id| {
-            self.pend.get(id).map_or(false, |r| !r.receiving.load(Ordering::Relaxed) && now - r.sent >= REPLAY_REQUEST)
+            self.pend.get(id).is_some_and(|r| !r.receiving.load(Ordering::Relaxed) && now - r.sent >= REPLAY_REQUEST)
         })
     }
 
@@ -423,7 +423,7 @@ impl State {
             if p.attempts >= limit {
                 continue;
             }
-            if p.last_attempt.map_or(false, |t| now - t < REPLAY_RETRY) {
+            if p.last_attempt.is_some_and(|t| now - t < REPLAY_RETRY) {
                 continue;
             }
             if !overdue {

@@ -58,9 +58,8 @@ impl Route {
     }
 }
 
-const Z: AtomicU64 = AtomicU64::new(0);
-static ROUTES_ACTIVE: [AtomicU64; 5] = [Z; 5];
-static ROUTES_TOTAL: [AtomicU64; 5] = [Z; 5];
+static ROUTES_ACTIVE: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+static ROUTES_TOTAL: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 /// dc -> (last successfully used route, its connect time in ms or -1).
 static DC_ROUTES: Mutex<BTreeMap<u32, (Route, i64)>> = Mutex::new(BTreeMap::new());
 

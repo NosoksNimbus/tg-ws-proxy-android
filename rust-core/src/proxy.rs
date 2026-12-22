@@ -160,7 +160,7 @@ impl Shared {
             .lock()
             .ok()
             .and_then(|m| m.get(&(name.to_string(), tls)).cloned())
-            .map_or(false, |t| Instant::now() < t)
+            .is_some_and(|t| Instant::now() < t)
     }
 
     /// Connects to a Cloudflare host over TLS:443 or plain:80. A timed-out variant is paused for
@@ -260,7 +260,7 @@ impl Shared {
             if have >= WPOOL_PER_DC {
                 return;
             }
-            if p.backoff.get(&dc).map_or(false, |(_, t)| Instant::now() < *t) {
+            if p.backoff.get(&dc).is_some_and(|(_, t)| Instant::now() < *t) {
                 return;
             }
             *p.pending.entry(dc).or_insert(0) += 1;
@@ -314,7 +314,7 @@ impl Shared {
             if out.contains(d) {
                 continue;
             }
-            if m.as_ref().and_then(|m| m.get(d)).map_or(false, |t| *t > now) {
+            if m.as_ref().and_then(|m| m.get(d)).is_some_and(|t| *t > now) {
                 continue;
             }
             out.push(d.clone());
@@ -335,7 +335,7 @@ impl Shared {
             (now + WORKER_FAILURE_COOLDOWN, e.0.chars().take(40).collect())
         };
         if let Ok(mut m) = self.worker_until.lock() {
-            if m.get(domain).map_or(false, |t| *t > now) {
+            if m.get(domain).is_some_and(|t| *t > now) {
                 return;
             }
             m.insert(domain.to_string(), until);
@@ -466,7 +466,7 @@ impl Shared {
                         None => {
                             // parallel attempts that fail together count as one failure
                             let now = Instant::now();
-                            let armed = p.backoff.get(&key).map_or(false, |(_, t)| *t > now);
+                            let armed = p.backoff.get(&key).is_some_and(|(_, t)| *t > now);
                             if !armed {
                                 let f = p.backoff.get(&key).map_or(0, |x| x.0) + 1;
                                 let d = jittered_backoff(f, 5, 300, rand::random::<f64>());
@@ -1014,23 +1014,18 @@ pub(crate) async fn bridge_ws(
     };
     let down = async move {
         let mut buf: Vec<u8> = Vec::new();
-        loop {
-            match wr.recv_into(&mut buf).await {
-                Ok(true) => {
-                    let n = buf.len() as u64;
-                    stats::add(&stats::DOWN, n);
-                    db.fetch_add(n, Relaxed);
-                    mark_active(started, &last_down);
-                    tg_dec.apply(&mut buf);
-                    clt_enc.apply(&mut buf);
-                    if cw.write_all(&buf).await.is_err() {
-                        break;
-                    }
-                    if buf.capacity() > DOWN_KEEP {
-                        buf = Vec::new();
-                    }
-                }
-                _ => break,
+        while let Ok(true) = wr.recv_into(&mut buf).await {
+            let n = buf.len() as u64;
+            stats::add(&stats::DOWN, n);
+            db.fetch_add(n, Relaxed);
+            mark_active(started, &last_down);
+            tg_dec.apply(&mut buf);
+            clt_enc.apply(&mut buf);
+            if cw.write_all(&buf).await.is_err() {
+                break;
+            }
+            if buf.capacity() > DOWN_KEEP {
+                buf = Vec::new();
             }
         }
     };

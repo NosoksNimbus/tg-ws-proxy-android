@@ -39,7 +39,8 @@ const REPLAY_CACHE_SIZE: usize = 65536;
 
 // ---- replay cache -------------------------------------------------------------------------
 
-static REPLAY: Mutex<Option<(HashMap<[u8; 32], Instant>, VecDeque<([u8; 32], Instant)>)>> = Mutex::new(None);
+type ReplayState = (HashMap<[u8; 32], Instant>, VecDeque<([u8; 32], Instant)>);
+static REPLAY: Mutex<Option<ReplayState>> = Mutex::new(None);
 static PROFILED_LEN: Mutex<Option<usize>> = Mutex::new(None);
 
 /// True the first time a client random is seen inside the replay window.
