@@ -93,6 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var routesTotal by mutableStateOf(RouteCounts.EMPTY); private set
     var dcRoutes by mutableStateOf<List<DcRoute>>(emptyList()); private set
     var batteryMode by mutableStateOf("auto"); private set
+    var quietCheck by mutableStateOf(false); private set
     var logText by mutableStateOf(""); private set
     var totals by mutableStateOf(TrafficTotals("", "", "", "")); private set
 
@@ -127,6 +128,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         renderUpdate()
         refreshTotals()
         checkHistory = CheckStore.list(ctx)
+        quietCheck = Settings.quietCheck(ctx)
     }
 
     private fun str(id: Int, vararg a: Any): String = ctx.getString(id, *a)
@@ -153,7 +155,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         form.autoUpdate = Settings.autoUpdate(ctx)
         form.wifiOnly = Settings.updateWifiOnly(ctx)
         batteryMode = Settings.batteryMode(ctx)
+        quietCheck = Settings.quietCheck(ctx)
         PowerSave.active = Settings.batterySaving(ctx)
+    }
+
+    fun setQuietCheck(v: Boolean) {
+        Settings.setQuietCheck(ctx, v)
+        quietCheck = v
     }
 
     /** Battery saving mode: "auto", "on" or "off"; applied immediately (no restart needed). */
@@ -533,7 +541,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val vpn = Net.isVpn(ctx)
+                // A quiet background check (service) may have added a newer result.
+                val runs = if (Settings.quietCheck(ctx)) CheckStore.list(ctx) else null
                 withContext(Dispatchers.Main) {
+                    if (runs != null && !checkRunning && runs.lastOrNull()?.time != checkHistory.lastOrNull()?.time) {
+                        checkHistory = runs
+                    }
                     vpnActive = vpn
                     refreshState()
                     applyStats(stats)

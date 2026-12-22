@@ -332,4 +332,7 @@
     <string name="warp_sd_noapps">No tunnel needed: choose at least one app.</string>
     <string name="warp_sd_error">The tunnel failed. WARP tries the next config by itself.</string>
     <string name="warp_states_foot">On error WARP switches to the next config by itself. Only the traffic of the selected apps goes through the tunnel.</string>
+    <string name="route_best">Fastest: %1$s · %2$d ms</string>
+    <string name="quiet_check">Quiet self-check</string>
+    <string name="quiet_check_hint">While the proxy runs on Wi-Fi with the screen on, checks the connection in the background at most every 10 minutes. No notifications; only the last-check result is updated.</string>
 </resources>

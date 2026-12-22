@@ -172,18 +172,29 @@ private fun RouteCard(vm: MainViewModel) {
         }
         Text(stringResource(summary), color = G.text, fontSize = 14.sp)
         val dcs = vm.dcRoutes.filter { it.method.isNotEmpty() }
+        // Fastest measured route across DCs (only real measurements; nothing is shown otherwise).
+        val best = dcs.filter { it.ms > 0 }.minByOrNull { it.ms }
+        if (best != null) {
+            GapH(10.dp)
+            GlassChip(
+                stringResource(R.string.route_best, routeName(best.method), best.ms),
+                routeColor(best.method))
+        }
         if (dcs.isNotEmpty()) {
             GapH(10.dp)
             dcs.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Dot(routeColor(r.method))
                     GapW(8.dp)
+                    val isBest = best != null && r === best
                     Text("DC${r.dc}", color = G.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                         modifier = Modifier.width(48.dp))
-                    Text(routeName(r.method), color = G.textDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(routeName(r.method), color = if (isBest) G.text else G.textDim, fontSize = 13.sp,
+                        fontWeight = if (isBest) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.weight(1f))
                     if (r.ms >= 0) {
-                        Text(stringResource(R.string.check_ms, r.ms), color = G.textDim, fontSize = 13.sp,
-                            fontFamily = FontFamily.Monospace)
+                        Text(stringResource(R.string.check_ms, r.ms), color = if (isBest) routeColor(r.method) else G.textDim,
+                            fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
             }

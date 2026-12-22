@@ -174,13 +174,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         modifier = modifier.padding(bottom = 10.dp),
-        color = G.textDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        color = G.textDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
+        fontFamily = ManropeFamily)
 }
 
 @Composable
 fun ScreenTitle(text: String) {
     Text(text, color = G.text, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
-        modifier = Modifier.padding(top = 20.dp, bottom = 16.dp))
+        fontFamily = ManropeFamily, modifier = Modifier.padding(top = 20.dp, bottom = 16.dp))
 }
 
 @Composable

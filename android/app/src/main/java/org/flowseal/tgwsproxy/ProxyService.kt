@@ -47,6 +47,8 @@ class ProxyService : Service() {
 
         private const val TAG = "TgWsProxy"
         private const val WATCHDOG_MS = 20_000L
+        private const val QUIET_TICK_MS = 60_000L
+        private const val QUIET_EVERY_MS = 10 * 60_000L
         private const val UPDATE_EVERY_MS = 12 * 60 * 60 * 1000L
         private const val UPDATE_MIN_GAP_MS = 6 * 60 * 60 * 1000L
         private const val NET_RESET_GAP_MS = 3_000L
@@ -145,6 +147,8 @@ class ProxyService : Service() {
         main.removeCallbacks(updateTask)
         val sinceCheck = System.currentTimeMillis() - Settings.lastUpdateCheck(this)
         main.postDelayed(updateTask, if (sinceCheck > UPDATE_MIN_GAP_MS) 90_000L else UPDATE_EVERY_MS)
+        main.removeCallbacks(quietTask)
+        main.postDelayed(quietTask, QUIET_TICK_MS)
         return START_STICKY
     }
 
@@ -244,6 +248,7 @@ class ProxyService : Service() {
         main.removeCallbacks(watchdog)
         main.removeCallbacks(updateTask)
         main.removeCallbacks(trafficTask)
+        main.removeCallbacks(quietTask)
         unregisterNetworkCallback()
         WarpManager.stop(this)
         releaseWakeLock()
@@ -432,6 +437,54 @@ class ProxyService : Service() {
         } catch (_: Exception) {
         }
         wakeLock = null
+    }
+
+    // ---- quiet self-check -------------------------------------------------------------
+
+    private val quietBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private val quietTask = object : Runnable {
+        override fun run() {
+            if (!wanted) return
+            if (quietEligible()) {
+                val last = CheckStore.list(this@ProxyService).lastOrNull()?.time ?: 0L
+                if (System.currentTimeMillis() - last >= QUIET_EVERY_MS && quietBusy.compareAndSet(false, true)) {
+                    thread(name = "quiet-check") {
+                        try {
+                            quietCheck()
+                        } finally {
+                            quietBusy.set(false)
+                        }
+                    }
+                }
+            }
+            main.postDelayed(this, QUIET_TICK_MS)
+        }
+    }
+
+    /** Opt-in, proxy running, screen on, Wi-Fi and no battery saving. No wake locks are used. */
+    private fun quietEligible(): Boolean {
+        if (!running || !Settings.quietCheck(this)) return false
+        if (Settings.batterySaving(this)) return false
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            pm.isInteractive && !pm.isPowerSaveMode && Net.current(this) == Net.WIFI
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun quietCheck() {
+        try {
+            val eng = Engine.peek() ?: return
+            val out = JSONObject(eng.diagnose(Settings.toJson(this)))
+            // The state may have changed while the check was running.
+            if (!wanted || !running || !quietEligible()) return
+            if (out.optJSONArray("results") == null) return
+            CheckStore.add(this, out, Net.current(this), Net.isVpn(this))
+        } catch (e: Throwable) {
+            Log.w(TAG, "Quiet check failed: $e")
+        }
     }
 
     // ---- background update check ----------------------------------------------------

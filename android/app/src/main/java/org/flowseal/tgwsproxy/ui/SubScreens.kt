@@ -142,6 +142,12 @@ fun SystemScreen(vm: MainViewModel, onBack: () -> Unit) {
 
         GapH(16.dp)
         GlassCard(Modifier.fillMaxWidth()) {
+            GlassSwitchRow(stringResource(R.string.quiet_check), vm.quietCheck, { vm.setQuietCheck(it) },
+                stringResource(R.string.quiet_check_hint))
+        }
+
+        GapH(16.dp)
+        GlassCard(Modifier.fillMaxWidth()) {
             SectionTitle(stringResource(R.string.sys_tile_title))
             Hint(stringResource(R.string.sys_tile_text))
         }

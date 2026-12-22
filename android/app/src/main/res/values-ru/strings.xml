@@ -332,4 +332,7 @@
     <string name="warp_sd_noapps">Туннель не нужен: выберите хотя бы одно приложение.</string>
     <string name="warp_sd_error">Туннель не поднялся. WARP сам пробует следующий конфиг.</string>
     <string name="warp_states_foot">При ошибке WARP сам переключается на следующий конфиг. Трафик выбранных приложений не уходит мимо туннеля.</string>
+    <string name="route_best">Быстрее всего: %1$s · %2$d мс</string>
+    <string name="quiet_check">Тихая самопроверка</string>
+    <string name="quiet_check_hint">Пока прокси работает по Wi-Fi и экран включён, не чаще раза в 10 минут проверяет соединение в фоне. Без уведомлений; обновляется только результат последней проверки.</string>
 </resources>

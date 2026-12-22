@@ -1,0 +1,7 @@
+Шрифты / Fonts
+
+Manrope (заголовки): Manrope 600/700/800 — https://github.com/google/fonts/tree/main/ofl/manrope
+Inter (основной текст): Inter 400/500/600, opsz 14 — https://github.com/google/fonts/tree/main/ofl/inter
+Лицензия обоих: SIL Open Font License 1.1 (OFL-Manrope.txt, OFL-Inter.txt).
+В APK лежат статические TTF (app/src/main/res/font), полученные из вариативных шрифтов
+google/fonts через fontTools.varLib.instancer без изменения самих контуров.

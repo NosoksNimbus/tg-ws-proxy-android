@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme(
+                typography = org.flowseal.tgwsproxy.ui.AppTypography,
                 colorScheme = (if (Themes.palette.dark) darkColorScheme() else lightColorScheme()).copy(
                     primary = G.cyan, background = G.bg, surface = G.surface, onSurface = G.text)
             ) { App() }

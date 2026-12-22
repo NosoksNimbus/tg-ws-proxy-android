@@ -99,6 +99,10 @@ object Settings {
         }
     }
 
+    /** Optional silent background connection check (Wi-Fi, screen on, proxy running). */
+    fun quietCheck(ctx: Context): Boolean = prefs(ctx).getBoolean("quiet_check", false)
+    fun setQuietCheck(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("quiet_check", v).apply()
+
     fun cfWorker(ctx: Context): String = prefs(ctx).getString("cf_worker", "") ?: ""
     fun autostart(ctx: Context): Boolean = prefs(ctx).getBoolean("autostart", false)
     fun verbose(ctx: Context): Boolean = prefs(ctx).getBoolean("verbose", false)
@@ -201,6 +205,7 @@ object Settings {
         .put("tls_fragment", tlsFragment(ctx))
         .put("theme", theme(ctx))
         .put("battery_mode", batteryMode(ctx))
+        .put("quiet_check", quietCheck(ctx))
         .toString(2)
 
     /** Validates and applies exported settings. Returns null on success or an error text. */
@@ -246,6 +251,7 @@ object Settings {
             .putBoolean("tls_fragment", o.optBoolean("tls_fragment", tlsFragment(ctx)))
             .putString("theme", theme)
             .putString("battery_mode", battery)
+            .putBoolean("quiet_check", o.optBoolean("quiet_check", false))
             .putInt("settings_ver", SETTINGS_VERSION)
             .putBoolean("cfproxy", o.optBoolean("cfproxy", cfproxy(ctx)))
             .putInt("pool_mobile", pm)
