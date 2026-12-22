@@ -35,7 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.background
-import org.flowseal.tgwsproxy.ui.DetailHeader
+import org.flowseal.tgwsproxy.ui.AdvancedScreen
+import org.flowseal.tgwsproxy.ui.LogScreen
+import org.flowseal.tgwsproxy.ui.MoreScreen
+import org.flowseal.tgwsproxy.ui.SystemScreen
+import org.flowseal.tgwsproxy.ui.WarpStatesScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -118,8 +122,9 @@ class MainActivity : ComponentActivity() {
         val pager = rememberPagerState { 4 }
         val scope = rememberCoroutineScope()
         var showHelp by rememberSaveable { mutableStateOf(!Settings.onboardingDone(this@MainActivity)) }
-        var showLog by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(showLog) { vm.logVisible = showLog }
+        // Full-screen overlay: 0 none, 1 More, 2 Log, 3 Advanced, 4 System, 5 WARP states
+        var overlay by rememberSaveable { mutableIntStateOf(0) }
+        LaunchedEffect(overlay) { vm.logVisible = overlay == 2 }
         val light = !Themes.palette.dark
         LaunchedEffect(light) {
             val bar = if (light) SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb())
@@ -152,10 +157,11 @@ class MainActivity : ComponentActivity() {
             ) { page ->
                 Box(Modifier.fillMaxSize()) {
                     when (page) {
-                        0 -> HomeScreen(vm, onOpenMenu = { showLog = true })
+                        0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 })
                         1 -> NetworkScreen(vm, onOpenWarp = { scope.launch { pager.animateScrollToPage(2) } })
-                        2 -> WarpScreen(vm)
-                        else -> SettingsScreen(vm)
+                        2 -> WarpScreen(vm, onOpenStates = { overlay = 5 })
+                        else -> SettingsScreen(vm,
+                            onOpenAdvanced = { overlay = 3 }, onOpenSystem = { overlay = 4 })
                     }
                 }
             }
@@ -165,27 +171,24 @@ class MainActivity : ComponentActivity() {
                 { scope.launch { pager.animateScrollToPage(it) } },
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth())
-            if (showLog) {
+            if (overlay != 0) {
                 Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding().navigationBarsPadding()) {
-                    androidx.activity.compose.BackHandler { showLog = false }
-                    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-                        DetailHeader(stringResource(R.string.tab_more), { showLog = false },
-                            Modifier.padding(horizontal = 20.dp))
-                        MoreScreen(
-                            vm,
+                    when (overlay) {
+                        1 -> MoreScreen(
+                            vm, onBack = { overlay = 0 },
                             onExport = { export.launch("tg-ws-proxy-settings.json") },
                             onImport = { import.launch(arrayOf("*/*")) },
+                            onOpenLog = { overlay = 2 },
                             onHelp = { showHelp = true })
+                        2 -> LogScreen(vm, onBack = { overlay = 1 })
+                        3 -> AdvancedScreen(vm, onBack = { overlay = 0 })
+                        4 -> SystemScreen(vm, onBack = { overlay = 0 })
+                        else -> WarpStatesScreen(onBack = { overlay = 0 })
                     }
                 }
             }
             if (showHelp) {
                 Onboarding(
-                    onBattery = { vm.requestIgnoreBattery() },
-                    onOpenWarpSite = {
-                        startActivity(Intent(Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://warp-generation.github.io/")))
-                    },
                     onDone = {
                         Settings.setOnboardingDone(this@MainActivity, true)
                         showHelp = false

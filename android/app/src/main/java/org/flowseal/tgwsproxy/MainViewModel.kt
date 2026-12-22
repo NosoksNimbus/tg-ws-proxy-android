@@ -268,6 +268,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         toast(R.string.link_copied)
     }
 
+    /** Last line shown before the user pressed "Clear"; older lines stay hidden. */
+    @Volatile private var logClearedAt: String? = null
+
+    private fun trimLog(lines: List<String>): String {
+        val mark = logClearedAt
+        val from = if (mark == null) 0 else lines.lastIndexOf(mark) + 1
+        return lines.drop(from).joinToString("\n")
+    }
+
+    fun clearLog() {
+        logClearedAt = logText.lines().lastOrNull { it.isNotBlank() } ?: logClearedAt
+        logText = ""
+    }
+
+    /** "Send report": fetch the freshest log (even if the log screen was never opened) and share it. */
+    fun shareReport() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val t = try {
+                Engine.peek()?.logs()?.lines()?.takeLast(80)?.let { trimLog(it) }
+            } catch (_: Throwable) {
+                null
+            }
+            withContext(Dispatchers.Main) {
+                if (!t.isNullOrBlank()) logText = t
+                shareLog()
+            }
+        }
+    }
+
     fun copyLog() {
         if (logText.isBlank()) return toast(R.string.logs_empty)
         ctx.getSystemService(ClipboardManager::class.java)
@@ -498,7 +527,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         if (ProxyService.running) stats = JSONObject(eng.stats())
                         if (logVisible) {
-                            log = eng.logs().lines().takeLast(80).joinToString("\n")
+                            log = trimLog(eng.logs().lines().takeLast(80))
                         }
                     } catch (_: Throwable) {
                     }

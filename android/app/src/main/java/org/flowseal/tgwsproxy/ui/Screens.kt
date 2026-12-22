@@ -49,7 +49,7 @@ import org.flowseal.tgwsproxy.RunState
 import org.flowseal.tgwsproxy.Settings
 
 @Composable
-private fun TabColumn(content: @Composable () -> Unit) {
+internal fun TabColumn(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
     ) {
@@ -235,7 +235,7 @@ fun DetailHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifie
 
 /** A tappable list row, at least 64dp tall, with a chevron on the right. */
 @Composable
-private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
+internal fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
@@ -454,7 +454,7 @@ private fun TrafficRow(period: String, kind: String, value: String) {
 // ================================= Settings =================================================
 
 @Composable
-fun SettingsScreen(vm: MainViewModel) {
+fun SettingsScreen(vm: MainViewModel, onOpenAdvanced: () -> Unit = {}, onOpenSystem: () -> Unit = {}) {
     val f = vm.form
     TabColumn {
         ScreenTitle(stringResource(R.string.tab_settings))
@@ -487,105 +487,30 @@ fun SettingsScreen(vm: MainViewModel) {
             GlassButton(stringResource(R.string.secret_new), { vm.newSecret() },
                 Modifier.padding(top = 6.dp))
             GapH(8.dp)
-            GlassField(f.dcIp, { f.dcIp = it }, stringResource(R.string.dc_ip),
-                singleLine = false, minLines = 3, mono = true)
-        }
-
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_fallback))
-            GlassSwitchRow(stringResource(R.string.cfproxy), f.cfproxy, { f.cfproxy = it })
-            GlassField(f.cfWorker, { f.cfWorker = it }, stringResource(R.string.cf_worker),
-                singleLine = false, minLines = 2, mono = true)
-            Hint(stringResource(R.string.cf_worker_hint), Modifier.padding(top = 4.dp))
-            GlassSwitchRow(stringResource(R.string.h2_media), f.h2Media, { f.h2Media = it })
-            Hint(stringResource(R.string.h2_media_hint), Modifier.padding(top = 4.dp))
-            GlassSwitchRow(stringResource(R.string.tls_fragment), f.tlsFragment, { f.tlsFragment = it })
-            Hint(stringResource(R.string.tls_fragment_hint), Modifier.padding(top = 4.dp))
             GlassField(f.fakeTls, { f.fakeTls = it }, stringResource(R.string.fake_tls),
                 singleLine = true, mono = true)
             Hint(stringResource(R.string.fake_tls_hint), Modifier.padding(top = 4.dp))
         }
 
-
         GapH(16.dp)
         GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_system))
-            GlassSwitchRow(stringResource(R.string.keep_awake), f.keepAwake, { f.keepAwake = it },
-                stringResource(R.string.keep_awake_hint))
-            GlassSwitchRow(stringResource(R.string.autostart), f.autostart, { f.autostart = it })
-            GlassSwitchRow(stringResource(R.string.verbose), f.verbose, { f.verbose = it })
-            GapH(8.dp)
-            Text(stringResource(R.string.battery_mode), color = G.text, fontSize = 15.5.sp)
-            Hint(stringResource(R.string.battery_mode_hint), Modifier.padding(top = 2.dp, bottom = 8.dp))
-            GlassSegmented(
-                listOf(
-                    "auto" to stringResource(R.string.battery_mode_auto),
-                    "on" to stringResource(R.string.battery_mode_on),
-                    "off" to stringResource(R.string.battery_mode_off)),
-                vm.batteryMode, { vm.setBatteryMode(it) })
-            GapH(8.dp)
-            GlassButton(stringResource(R.string.battery), { vm.requestIgnoreBattery() },
-                Modifier.fillMaxWidth())
+            SectionTitle(stringResource(R.string.sec_bypass))
+            GlassSwitchRow(stringResource(R.string.cfproxy), f.cfproxy, { f.cfproxy = it })
+            GlassSwitchRow(stringResource(R.string.h2_media), f.h2Media, { f.h2Media = it })
+            Hint(stringResource(R.string.h2_media_hint), Modifier.padding(top = 2.dp))
+            GlassSwitchRow(stringResource(R.string.tls_fragment), f.tlsFragment, { f.tlsFragment = it })
+            Hint(stringResource(R.string.tls_fragment_hint), Modifier.padding(top = 2.dp))
+        }
+
+        GapH(16.dp)
+        GlassCard(Modifier.fillMaxWidth(), padding = 10.dp) {
+            LinkRow(stringResource(R.string.link_advanced), stringResource(R.string.link_advanced_sub), onOpenAdvanced)
+            LinkRow(stringResource(R.string.link_system), stringResource(R.string.link_system_sub), onOpenSystem)
         }
 
         GapH(16.dp)
         GlassButton(stringResource(R.string.save), { vm.saveForm() },
             Modifier.fillMaxWidth(), primary = true)
-    }
-}
-
-// ================================= More =====================================================
-
-@Composable
-fun MoreScreen(vm: MainViewModel, onExport: () -> Unit, onImport: () -> Unit, onHelp: () -> Unit = {}) {
-    val f = vm.form
-    TabColumn {
-
-        GlassButton(stringResource(R.string.help_button), onHelp, Modifier.fillMaxWidth())
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_updates))
-            Text(vm.updVersionLine, color = G.text, fontSize = 14.sp)
-            Text(vm.updStatus, color = G.textDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
-            GapH(10.dp)
-            val info = vm.updInfo
-            if (info != null && vm.updInstallLabel.isNotEmpty()) {
-                GlassButton(vm.updInstallLabel, { vm.downloadAndInstall(info) },
-                    Modifier.fillMaxWidth(), primary = true, enabled = !vm.updBusy)
-                GapH(8.dp)
-            }
-            GlassButton(stringResource(R.string.update_check), { vm.checkForUpdates(manual = true) },
-                Modifier.fillMaxWidth(), enabled = !vm.updBusy)
-            GlassSwitchRow(stringResource(R.string.update_auto), f.autoUpdate,
-                { f.autoUpdate = it; vm.saveQuiet() })
-            GlassSwitchRow(stringResource(R.string.update_wifi_only), f.wifiOnly,
-                { f.wifiOnly = it; vm.saveQuiet() })
-        }
-
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_backup))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassButton(stringResource(R.string.export_settings), onExport, Modifier.weight(1f))
-                GlassButton(stringResource(R.string.import_settings), onImport, Modifier.weight(1f))
-            }
-            Hint(stringResource(R.string.backup_hint), Modifier.padding(top = 8.dp))
-        }
-
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.logs))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassButton(stringResource(R.string.logs_copy), { vm.copyLog() }, Modifier.weight(1f))
-                GlassButton(stringResource(R.string.logs_share), { vm.shareLog() }, Modifier.weight(1f))
-            }
-            GapH(10.dp)
-            Text(
-                vm.logText.ifEmpty { stringResource(R.string.logs_empty) },
-                color = G.textDim, fontSize = 11.sp, lineHeight = 15.sp,
-                fontFamily = FontFamily.Monospace)
-        }
     }
 }
 

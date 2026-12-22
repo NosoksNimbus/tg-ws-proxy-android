@@ -15,7 +15,7 @@ import org.flowseal.tgwsproxy.R
 
 /** WARP tab: status summary, configs, apps in the tunnel, switches, how-to. */
 @Composable
-fun WarpScreen(vm: MainViewModel) {
+fun WarpScreen(vm: MainViewModel, onOpenStates: () -> Unit = {}) {
     val ctx = LocalContext.current
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -32,6 +32,8 @@ fun WarpScreen(vm: MainViewModel) {
         GlassCard(Modifier.fillMaxWidth()) {
             SectionTitle(stringResource(R.string.warp_howto_title))
             Hint(stringResource(R.string.warp_howto_text))
+            GapH(8.dp)
+            GlassButton(stringResource(R.string.warp_states_open), onOpenStates, Modifier.fillMaxWidth())
             GapH(8.dp)
             GlassButton(
                 stringResource(R.string.warp_open_site),
