@@ -291,6 +291,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    // ============================ share sheet (QR / link) =================================
+
+    /** Full tg://proxy link currently shown in the share sheet (drives the QR code). */
+    var shareLinkText by mutableStateOf("")
+        private set
+
+    /** The same link with the secret hidden, for display only. */
+    var shareLinkMasked by mutableStateOf("")
+        private set
+
+    fun refreshShareLink() {
+        val link = Settings.link(ctx)
+        val sec = Settings.secret(ctx)
+        shareLinkText = link
+        shareLinkMasked = link.replace(sec, "\u2022".repeat(8))
+    }
+
+    /** Saves the form (so the link matches the proxy) and refreshes the share link. */
+    fun prepareShare(): Boolean {
+        if (!saveForm()) return false
+        refreshShareLink()
+        return true
+    }
+
+    fun shareLink() {
+        if (!saveForm()) return
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, Settings.link(ctx))
+        ctx.startActivity(
+            Intent.createChooser(send, str(R.string.share_sheet_share))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** New random secret; saveForm() restarts a running proxy because the secret is part of the config. */
+    fun regenerateSecret() {
+        newSecret()
+        saveForm()
+        refreshShareLink()
+    }
+
     fun requestIgnoreBattery() {
         val pm = ctx.getSystemService(PowerManager::class.java)
         if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) return

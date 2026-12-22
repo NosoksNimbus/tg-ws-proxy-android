@@ -278,4 +278,15 @@
     <string name="menu">Menu</string>
     <string name="qr_show">Show QR code</string>
     <string name="copy_link_desc">Copy link</string>
+    <string name="share_sheet_title">Add to Telegram</string>
+    <string name="share_sheet_sub">Open the link on this phone or show the QR code on another one.</string>
+    <string name="share_sheet_close">Close</string>
+    <string name="share_sheet_qr_desc">QR code with the proxy link</string>
+    <string name="share_sheet_open">Open in Telegram</string>
+    <string name="share_sheet_copy">Copy</string>
+    <string name="share_sheet_share">Share</string>
+    <string name="share_sheet_new_secret">Change secret</string>
+    <string name="share_sheet_hint">After changing the secret, the link must be added to Telegram again</string>
+    <string name="share_sheet_confirm_title">Change secret?</string>
+    <string name="share_sheet_confirm_body">A new random secret will be generated and the proxy restarted if it is running. The old link and QR code will stop working.</string>
 </resources>

@@ -62,6 +62,8 @@ private fun TabColumn(content: @Composable () -> Unit) {
 
 @Composable
 fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}) {
+    var showShare by rememberSaveable { mutableStateOf(false) }
+    if (showShare) ShareSheet(vm, onDismiss = { showShare = false })
     TabColumn {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), color = G.text, fontSize = 22.sp,
@@ -116,8 +118,9 @@ fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}) {
             GlassButton(
                 stringResource(R.string.open_in_telegram), { vm.openInTelegram() },
                 Modifier.weight(1f).height(52.dp), primary = true)
-            // TODO(stage 2): QR screen; for now it behaves like the primary button.
-            IconSquareButton(R.drawable.ic_qr, stringResource(R.string.qr_show), { vm.openInTelegram() })
+            IconSquareButton(R.drawable.ic_qr, stringResource(R.string.qr_show), {
+                if (vm.prepareShare()) showShare = true
+            })
             IconSquareButton(R.drawable.ic_copy, stringResource(R.string.copy_link_desc), { vm.copyLink() })
         }
     }

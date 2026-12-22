@@ -278,4 +278,15 @@
     <string name="menu">Меню</string>
     <string name="qr_show">Показать QR-код</string>
     <string name="copy_link_desc">Скопировать ссылку</string>
+    <string name="share_sheet_title">Добавить в Telegram</string>
+    <string name="share_sheet_sub">Откройте ссылку на этом телефоне или покажите QR-код на другом.</string>
+    <string name="share_sheet_close">Закрыть</string>
+    <string name="share_sheet_qr_desc">QR-код со ссылкой на прокси</string>
+    <string name="share_sheet_open">Открыть в Telegram</string>
+    <string name="share_sheet_copy">Копировать</string>
+    <string name="share_sheet_share">Поделиться</string>
+    <string name="share_sheet_new_secret">Сменить secret</string>
+    <string name="share_sheet_hint">После смены secret ссылку нужно добавить в Telegram заново</string>
+    <string name="share_sheet_confirm_title">Сменить secret?</string>
+    <string name="share_sheet_confirm_body">Будет создан новый случайный secret, а работающий прокси перезапустится. Старая ссылка и QR-код перестанут работать.</string>
 </resources>
