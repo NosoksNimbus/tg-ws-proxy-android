@@ -20,23 +20,23 @@
     <!-- connection -->
     <string name="sec_connection">Connection</string>
     <string name="port">Port</string>
-    <string name="secret">Secret (32 hex chars)</string>
+    <string name="secret">Secret</string>
     <string name="secret_new">New secret</string>
-    <string name="dc_ip">Datacenter IPs (DC:IP, one per line)</string>
+    <string name="dc_ip">Datacenter IPs</string>
     <string name="invalid_port">Port must be 1024–65535</string>
     <string name="invalid_secret">Exactly 32 hex characters</string>
 
     <!-- fallback -->
     <string name="sec_fallback">Fallback routes</string>
-    <string name="cfproxy">Cloudflare proxy fallback</string>
+    <string name="cfproxy">Cloudflare fallback routes</string>
     <string name="cf_worker">Cloudflare Worker domains</string>
-    <string name="cf_worker_hint">Fallback only: used when the direct connection to Telegram fails. Empty = off.</string>
+    <string name="cf_worker_hint">One domain per line. The app checks each one and removes any that does not respond.</string>
 
     <!-- system -->
     <string name="sec_system">Stability</string>
-    <string name="keep_awake">Keep phone awake while running</string>
-    <string name="keep_awake_hint">Wake lock helps on mobile networks in sleep mode, uses a bit more battery.</string>
-    <string name="autostart">Start on boot</string>
+    <string name="keep_awake">Keep phone awake</string>
+    <string name="keep_awake_hint">Keeps the CPU on while the proxy runs</string>
+    <string name="autostart">Autostart</string>
     <string name="verbose">Verbose log</string>
     <string name="battery">Disable battery optimization</string>
 
@@ -47,12 +47,12 @@
     <string name="update_checked_at">Checked %1$s</string>
     <string name="update_up_to_date">You have the latest version</string>
     <string name="update_available">Update %1$s available</string>
-    <string name="update_check">Check for updates</string>
-    <string name="update_install">Install %1$s</string>
-    <string name="update_download_install">Download and install %1$s</string>
+    <string name="update_check">Check now</string>
+    <string name="update_install">Install</string>
+    <string name="update_download_install">Download and install</string>
     <string name="update_checking">Checking…</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
-    <string name="update_auto">Update automatically</string>
+    <string name="update_auto">Check automatically</string>
     <string name="update_wifi_only">Download only over Wi-Fi</string>
     <string name="update_check_failed">Could not check for updates</string>
     <string name="update_allow_install">Allow installing from this app, then tap Install again</string>
@@ -81,8 +81,8 @@
     <string name="speed_idle">—</string>
     <string name="diag_off">Start the proxy to see live traffic</string>
     <string name="diag_line">Sessions %1$d · WS %2$d · CF %3$d · TCP %4$d · pool %5$s</string>
-    <string name="pool_size">Connection pool (per DC)</string>
-    <string name="pool_size_hint">More pre-opened sockets = fewer slow fallbacks when Telegram opens many connections at once (1–16).</string>
+    <string name="pool_size">Connection pool</string>
+    <string name="pool_size_hint">More: faster start, but higher battery use</string>
     <string name="invalid_pool">Pool size must be 1–16</string>
 
     <!-- tabs -->
@@ -117,15 +117,15 @@
     <!-- profiles -->
     <string name="sec_profiles">Network profiles</string>
     <string name="profile_enable">Separate profile for Wi-Fi</string>
-    <string name="pool_wifi">Pool: Wi-Fi</string>
-    <string name="pool_mobile">Pool: mobile network</string>
-    <string name="profile_hint">The profile is picked automatically when the network changes and is applied without a restart.</string>
+    <string name="pool_wifi">Wi-Fi</string>
+    <string name="pool_mobile">Mobile network</string>
+    <string name="profile_hint">The profile is picked automatically when the network changes</string>
 
     <!-- backup -->
-    <string name="sec_backup">Backup</string>
+    <string name="sec_backup">Settings backup</string>
     <string name="export_settings">Export settings</string>
     <string name="import_settings">Import settings</string>
-    <string name="backup_hint">The file contains your secret. Keep it private.</string>
+    <string name="backup_hint">The file contains the secret. Do not send it to other people.</string>
     <string name="export_done">Settings saved</string>
     <string name="import_done">Settings imported</string>
     <string name="import_failed">Import failed: %1$s</string>
@@ -142,9 +142,9 @@
     <string name="verdict_filtered">Ordinary sites are reachable but Telegram and Cloudflare are not. This network seems to filter those addresses. Enable WARP below, or try another network.</string>
     <string name="save">Save</string>
     <string name="theme_title">Theme</string>
-    <string name="theme_glass">Dark</string>
-    <string name="theme_gta">GTA VI</string>
-    <string name="theme_amoled">AMOLED black</string>
+    <string name="theme_glass">Glass</string>
+    <string name="theme_gta">GTA</string>
+    <string name="theme_amoled">AMOLED</string>
     <string name="theme_light">Light</string>
     <string name="vpn_active">VPN active — traffic goes through it</string>
     <string name="check_history">Check history</string>
@@ -175,11 +175,11 @@
     <string name="ob_done">Get started</string>
     <string name="ob_battery">Turn off battery optimization</string>
     <string name="ob_open_warp_site">Open the WARP config site</string>
-    <string name="h2_media">HTTP/2 lane for media</string>
-    <string name="tls_fragment">Split TLS handshake</string>
+    <string name="h2_media">HTTP/2 for media</string>
+    <string name="tls_fragment">TLS fragmentation</string>
     <string name="tls_fragment_hint">Sends the start of the TLS handshake in small pieces. Try it if the proxy connects on Wi-Fi but hangs on mobile data.</string>
     <string name="h2_media_hint">Faster media downloads through Cloudflare (needs the Cloudflare fallback).</string>
-    <string name="fake_tls">Fake-TLS domain (optional)</string>
+    <string name="fake_tls">Fake-TLS domain</string>
     <string name="fake_tls_hint">Disguises the proxy as HTTPS to this site, e.g. www.google.com. When set, the link uses an ee secret. Empty = off.</string>
     <string name="warp_wifi">Also on Wi-Fi</string>
     <string name="warp_wifi_hint">If Telegram is closed and you are at home</string>
@@ -246,7 +246,7 @@
     <string name="route_sum_h2">Media is loading over HTTP/2</string>
     <string name="route_sum_idle">No active connections</string>
     <string name="battery_mode">Battery saving</string>
-    <string name="battery_mode_hint">Stops animations and refreshes data less often. "Auto" follows Android Battery Saver.</string>
+    <string name="battery_mode_hint">Static background, slower number updates. The proxy works as usual.</string>
     <string name="battery_mode_auto">Auto</string>
     <string name="battery_mode_on">On</string>
     <string name="battery_mode_off">Off</string>
@@ -281,25 +281,25 @@
     <string name="share_sheet_confirm_body">A new random secret will be generated and the proxy restarted if it is running. The old link and QR code will stop working.</string>
     <string name="sec_bypass">Bypass options</string>
     <string name="link_advanced">Advanced</string>
-    <string name="link_advanced_sub">Worker, datacenter IPs</string>
+    <string name="link_advanced_sub">Worker, pool, DC IPs, Cloudflare mode</string>
     <string name="link_system">System</string>
-    <string name="link_system_sub">Battery, autostart, wake lock</string>
+    <string name="link_system_sub">Battery, autostart, backup</string>
     <string name="sys_background">Background operation</string>
     <string name="sys_batt_warn">Battery optimization is on. Android may stop the proxy.</string>
     <string name="sys_batt_ok">Battery optimization is off for this app</string>
     <string name="sys_notif_on">Notifications are allowed</string>
     <string name="sys_notif_off">Notifications are off. Android may stop the proxy in the background.</string>
     <string name="sys_battery_now_on">Right now: on</string>
-    <string name="sys_battery_now_off">Right now: off</string>
+    <string name="sys_battery_now_off">Currently off: Android battery saver is not on</string>
     <string name="sys_tile_title">Quick tile</string>
     <string name="sys_tile_text">Turn the proxy on from the notification shade with one tap. Add the "TG Proxy" tile to Android quick settings.</string>
     <string name="more_log">Log</string>
     <string name="more_log_sub">Latest core events</string>
     <string name="more_report">Send report</string>
-    <string name="more_report_sub">Log and network info, secret hidden</string>
+    <string name="more_report_sub">Log and network without the secret</string>
     <string name="more_howto">How to use</string>
     <string name="more_howto_sub">Short walkthrough</string>
-    <string name="more_footer">TG WS Proxy %1$s · core %2$s</string>
+    <string name="more_footer">TG WS Proxy %1$s · core %2$s\nBased on Flowseal/tg-ws-proxy</string>
     <string name="log_all">All</string>
     <string name="log_errors">Errors</string>
     <string name="log_routes">Routes</string>
@@ -313,13 +313,13 @@
     <string name="ob_head">Telegram works again</string>
     <string name="ob_sub">Four steps, about a minute.</string>
     <string name="ob_t1">Start the proxy</string>
-    <string name="ob_d1">Tap the big button on Home. The core starts on 127.0.0.1.</string>
+    <string name="ob_d1">Tap the big button on Home. The core starts on 127.0.0.1:1443.</string>
     <string name="ob_t2">Add it to Telegram</string>
     <string name="ob_d2">Tap "Add to Telegram" or show the QR code on another phone.</string>
     <string name="ob_t3">Allow notifications</string>
     <string name="ob_d3">Needed so Android does not stop the proxy in the background.</string>
     <string name="ob_t4">Try WARP</string>
-    <string name="ob_d4">If Telegram does not load, turn on WARP for the apps you need (WARP tab).</string>
+    <string name="ob_d4">If Telegram does not load media, turn on WARP for the apps you need.</string>
     <string name="warp_states_title">WARP states</string>
     <string name="warp_states_open">What do the states mean?</string>
     <string name="warp_sd_off">Both WARP switches are off.</string>
@@ -334,7 +334,7 @@
     <string name="warp_states_foot">On error WARP switches to the next config by itself. Only the traffic of the selected apps goes through the tunnel.</string>
     <string name="route_best">Fastest: %1$s · %2$d ms</string>
     <string name="quiet_check">Quiet self-check</string>
-    <string name="quiet_check_hint">While the proxy runs on Wi-Fi with the screen on, checks the connection in the background at most every 10 minutes. No notifications; only the last-check result is updated.</string>
+    <string name="quiet_check_hint">Background connection check every 10 minutes, no notifications</string>
     <string name="rate_b">%1$.0f B/s</string>
     <string name="rate_kb">%1$.0f KB/s</string>
     <string name="rate_mb">%1$.1f MB/s</string>
@@ -427,4 +427,35 @@
     <string name="warp_x_none_d">No tunnel needed: choose at least one app.</string>
     <string name="warp_x_foot">On error WARP switches to the next config by itself. The traffic of the selected apps never bypasses the tunnel.</string>
     <string name="check_t_cf">The direct path is blocked</string>
+    <string name="settings_applied">Applied immediately</string>
+    <string name="secret_show">Show secret</string>
+    <string name="secret_hide">Hide secret</string>
+    <string name="fake_tls_sub">Disguises the proxy as an ordinary site</string>
+    <string name="cfproxy_sub">If the direct path is closed</string>
+    <string name="h2_media_sub">Faster photos and video</string>
+    <string name="tls_fragment_sub">Against ClientHello filtering</string>
+    <string name="edit_ok">Done</string>
+    <string name="edit_cancel">Cancel</string>
+    <string name="adv_cf_title">Fallback routes via Cloudflare</string>
+    <string name="adv_cf_sub">Used if the direct path is closed</string>
+    <string name="adv_cf_port">Cloudflare port</string>
+    <string name="adv_port_auto">Auto</string>
+    <string name="adv_port_443">443 (TLS)</string>
+    <string name="adv_port_80">80 (HTTP)</string>
+    <string name="adv_live">%1$d alive</string>
+    <string name="adv_check_domains">Check domains</string>
+    <string name="pool_ready_title">Ready connections</string>
+    <string name="pool_less">Fewer</string>
+    <string name="pool_more">More</string>
+    <string name="pool_ready">Ready %1$d of %2$d</string>
+    <string name="pool_hits">Hits %1$d%% (%2$d of %3$d)</string>
+    <string name="pool_hits_none">Hits —</string>
+    <string name="dc_ip_hint">Photos and video not loading without Premium? Keep only the DC4 line.</string>
+    <string name="update_available_short">%1$s available</string>
+    <string name="upd_now">Now %1$s</string>
+    <string name="upd_downloaded">Downloaded %1$d%%</string>
+    <string name="sys_battery_now_off_manual">Currently off</string>
+    <string name="autostart_sub">Start after the phone boots and after updates</string>
+    <string name="verbose_sub">For troubleshooting. The log grows faster</string>
+    <string name="update_auto_sub">When the app starts</string>
 </resources>

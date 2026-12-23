@@ -20,24 +20,24 @@
     <!-- connection -->
     <string name="sec_connection">Подключение</string>
     <string name="port">Порт</string>
-    <string name="secret">Secret (32 hex-символа)</string>
+    <string name="secret">Secret</string>
     <string name="secret_new">Новый secret</string>
-    <string name="dc_ip">IP дата-центров (DC:IP, по одному в строке)</string>
+    <string name="dc_ip">IP дата-центров</string>
     <string name="invalid_port">Порт должен быть 1024–65535</string>
     <string name="invalid_secret">Ровно 32 hex-символа</string>
 
     <!-- fallback -->
     <string name="sec_fallback">Резервные маршруты</string>
-    <string name="cfproxy">Резерв через Cloudflare-прокси</string>
+    <string name="cfproxy">Запасные пути Cloudflare</string>
     <string name="cf_worker">Домены Cloudflare Worker</string>
-    <string name="cf_worker_hint">Только резерв: используется, если прямое подключение к Telegram не удалось. Пусто — выключено.</string>
+    <string name="cf_worker_hint">По одному домену на строку. Приложение проверит каждый и уберёт тот, что не отвечает.</string>
 
     <!-- system -->
     <string name="sec_system">Стабильность</string>
     <string name="keep_awake">Не давать телефону засыпать</string>
-    <string name="keep_awake_hint">Wake lock помогает в мобильной сети в режиме сна, немного больше расходует батарею.</string>
-    <string name="autostart">Запускать при загрузке</string>
-    <string name="verbose">Подробный лог</string>
+    <string name="keep_awake_hint">Держит процессор включённым, пока работает прокси</string>
+    <string name="autostart">Автозапуск</string>
+    <string name="verbose">Подробный журнал</string>
     <string name="battery">Отключить оптимизацию батареи</string>
 
     <!-- updates -->
@@ -47,12 +47,12 @@
     <string name="update_checked_at">Проверено %1$s</string>
     <string name="update_up_to_date">Установлена последняя версия</string>
     <string name="update_available">Доступно обновление %1$s</string>
-    <string name="update_check">Проверить обновления</string>
-    <string name="update_install">Установить %1$s</string>
-    <string name="update_download_install">Скачать и установить %1$s</string>
+    <string name="update_check">Проверить сейчас</string>
+    <string name="update_install">Установить</string>
+    <string name="update_download_install">Скачать и установить</string>
     <string name="update_checking">Проверка…</string>
     <string name="update_downloading">Загрузка… %1$d%%</string>
-    <string name="update_auto">Обновлять автоматически</string>
+    <string name="update_auto">Проверять автоматически</string>
     <string name="update_wifi_only">Скачивать только по Wi-Fi</string>
     <string name="update_check_failed">Не удалось проверить обновления</string>
     <string name="update_allow_install">Разрешите установку из этого приложения и нажмите «Установить» ещё раз</string>
@@ -63,7 +63,7 @@
     <string name="update_tap_download">Нажмите, чтобы скачать и установить</string>
 
     <!-- log -->
-    <string name="logs">Лог</string>
+    <string name="logs">Журнал</string>
     <string name="logs_copy">Скопировать лог</string>
     <string name="logs_empty">Лог пуст</string>
 
@@ -81,8 +81,8 @@
     <string name="speed_idle">—</string>
     <string name="diag_off">Запустите прокси, чтобы увидеть трафик</string>
     <string name="diag_line">Сессий %1$d · WS %2$d · CF %3$d · TCP %4$d · пул %5$s</string>
-    <string name="pool_size">Пул соединений (на DC)</string>
-    <string name="pool_size_hint">Больше заранее открытых сокетов — меньше медленных обходных путей, когда Telegram открывает много соединений сразу (1–16).</string>
+    <string name="pool_size">Пул соединений</string>
+    <string name="pool_size_hint">Больше: быстрее старт, но выше расход батареи</string>
     <string name="invalid_pool">Размер пула должен быть 1–16</string>
 
     <!-- tabs -->
@@ -117,15 +117,15 @@
     <!-- profiles -->
     <string name="sec_profiles">Профили сети</string>
     <string name="profile_enable">Отдельный профиль для Wi-Fi</string>
-    <string name="pool_wifi">Пул: Wi-Fi</string>
-    <string name="pool_mobile">Пул: мобильная сеть</string>
-    <string name="profile_hint">Профиль выбирается сам при смене сети и применяется без перезапуска.</string>
+    <string name="pool_wifi">Wi-Fi</string>
+    <string name="pool_mobile">Мобильная сеть</string>
+    <string name="profile_hint">Профиль выбирается сам при смене сети</string>
 
     <!-- backup -->
-    <string name="sec_backup">Резервная копия</string>
+    <string name="sec_backup">Резервная копия настроек</string>
     <string name="export_settings">Экспорт настроек</string>
     <string name="import_settings">Импорт настроек</string>
-    <string name="backup_hint">Файл содержит ваш secret. Храните его приватно.</string>
+    <string name="backup_hint">В файле есть secret. Не отправляйте его другим людям.</string>
     <string name="export_done">Настройки сохранены</string>
     <string name="import_done">Настройки импортированы</string>
     <string name="import_failed">Не удалось импортировать: %1$s</string>
@@ -142,9 +142,9 @@
     <string name="verdict_filtered">Обычные сайты открываются, а Telegram и Cloudflare — нет. Похоже, сеть фильтрует эти адреса. Включите WARP ниже или смените сеть.</string>
     <string name="save">Сохранить</string>
     <string name="theme_title">Тема</string>
-    <string name="theme_glass">Тёмная</string>
-    <string name="theme_gta">GTA VI</string>
-    <string name="theme_amoled">AMOLED чёрная</string>
+    <string name="theme_glass">Стекло</string>
+    <string name="theme_gta">GTA</string>
+    <string name="theme_amoled">AMOLED</string>
     <string name="theme_light">Светлая</string>
     <string name="vpn_active">VPN активен — трафик идёт через него</string>
     <string name="check_history">История проверок</string>
@@ -175,11 +175,11 @@
     <string name="ob_done">Начать</string>
     <string name="ob_battery">Отключить оптимизацию батареи</string>
     <string name="ob_open_warp_site">Открыть сайт с конфигом WARP</string>
-    <string name="h2_media">HTTP/2-линия для медиа</string>
-    <string name="tls_fragment">Дробить TLS-рукопожатие</string>
+    <string name="h2_media">HTTP/2 для медиа</string>
+    <string name="tls_fragment">Фрагментация TLS</string>
     <string name="tls_fragment_hint">Отправляет начало TLS-рукопожатия мелкими кусками. Включите, если прокси работает по Wi-Fi, но зависает в мобильной сети.</string>
     <string name="h2_media_hint">Быстрее скачивает медиа через Cloudflare (нужен резервный путь Cloudflare).</string>
-    <string name="fake_tls">Fake-TLS домен (необязательно)</string>
+    <string name="fake_tls">Fake-TLS домен</string>
     <string name="fake_tls_hint">Маскирует прокси под HTTPS-соединение с этим сайтом, например www.google.com. Если задан, ссылка использует secret ee. Пусто = выключено.</string>
     <string name="warp_wifi">Также на Wi-Fi</string>
     <string name="warp_wifi_hint">Если Telegram закрыт и дома</string>
@@ -246,7 +246,7 @@
     <string name="route_sum_h2">Идёт загрузка медиа по HTTP/2</string>
     <string name="route_sum_idle">Нет активных соединений</string>
     <string name="battery_mode">Экономия батареи</string>
-    <string name="battery_mode_hint">Останавливает анимации и реже обновляет данные. «Авто» включается вместе с режимом экономии Android.</string>
+    <string name="battery_mode_hint">Статичный фон, реже обновление цифр. Прокси работает как обычно.</string>
     <string name="battery_mode_auto">Авто</string>
     <string name="battery_mode_on">Вкл</string>
     <string name="battery_mode_off">Выкл</string>
@@ -281,25 +281,25 @@
     <string name="share_sheet_confirm_body">Будет создан новый случайный secret, а работающий прокси перезапустится. Старая ссылка и QR-код перестанут работать.</string>
     <string name="sec_bypass">Обход блокировок</string>
     <string name="link_advanced">Расширенные</string>
-    <string name="link_advanced_sub">Worker, IP дата-центров</string>
+    <string name="link_advanced_sub">Worker, пул, DC IP, режим Cloudflare</string>
     <string name="link_system">Система</string>
-    <string name="link_system_sub">Батарея, автозапуск, не давать засыпать</string>
+    <string name="link_system_sub">Батарея, автозапуск, резервная копия</string>
     <string name="sys_background">Работа в фоне</string>
     <string name="sys_batt_warn">Оптимизация батареи включена. Android может остановить прокси.</string>
     <string name="sys_batt_ok">Для приложения оптимизация батареи отключена</string>
     <string name="sys_notif_on">Уведомления разрешены</string>
     <string name="sys_notif_off">Уведомления выключены. Android может остановить прокси в фоне.</string>
     <string name="sys_battery_now_on">Сейчас включена</string>
-    <string name="sys_battery_now_off">Сейчас выключена</string>
+    <string name="sys_battery_now_off">Сейчас выключена: режим экономии Android не включён</string>
     <string name="sys_tile_title">Быстрая плитка</string>
     <string name="sys_tile_text">Включайте прокси из шторки уведомлений одним нажатием. Добавьте плитку «TG Proxy» в быстрые настройки Android.</string>
     <string name="more_log">Журнал</string>
     <string name="more_log_sub">Последние события ядра</string>
     <string name="more_report">Отправить отчёт</string>
-    <string name="more_report_sub">Журнал и сеть, secret скрыт</string>
+    <string name="more_report_sub">Журнал и сеть без secret</string>
     <string name="more_howto">Как пользоваться</string>
     <string name="more_howto_sub">Короткая инструкция</string>
-    <string name="more_footer">TG WS Proxy %1$s · ядро %2$s</string>
+    <string name="more_footer">TG WS Proxy %1$s · ядро %2$s\nОсновано на Flowseal/tg-ws-proxy</string>
     <string name="log_all">Все</string>
     <string name="log_errors">Ошибки</string>
     <string name="log_routes">Маршруты</string>
@@ -313,13 +313,13 @@
     <string name="ob_head">Telegram снова работает</string>
     <string name="ob_sub">Четыре шага, около минуты.</string>
     <string name="ob_t1">Включите прокси</string>
-    <string name="ob_d1">Нажмите большую кнопку на главной. Ядро запустится на 127.0.0.1.</string>
+    <string name="ob_d1">Нажмите большую кнопку на главной. Ядро запустится на 127.0.0.1:1443.</string>
     <string name="ob_t2">Добавьте в Telegram</string>
     <string name="ob_d2">Нажмите «Добавить в Telegram» или покажите QR на другом телефоне.</string>
     <string name="ob_t3">Разрешите уведомления</string>
     <string name="ob_d3">Нужны, чтобы Android не выключал прокси в фоне.</string>
     <string name="ob_t4">Попробуйте WARP</string>
-    <string name="ob_d4">Если Telegram не грузится, включите WARP для нужных приложений (вкладка WARP).</string>
+    <string name="ob_d4">Если Telegram не грузит медиа, включите WARP для нужных приложений.</string>
     <string name="warp_states_title">Состояния WARP</string>
     <string name="warp_states_open">Что значат состояния</string>
     <string name="warp_sd_off">Оба переключателя WARP выключены.</string>
@@ -334,7 +334,7 @@
     <string name="warp_states_foot">При ошибке WARP сам переключается на следующий конфиг. Трафик выбранных приложений не уходит мимо туннеля.</string>
     <string name="route_best">Быстрее всего: %1$s · %2$d мс</string>
     <string name="quiet_check">Тихая самопроверка</string>
-    <string name="quiet_check_hint">Пока прокси работает по Wi-Fi и экран включён, не чаще раза в 10 минут проверяет соединение в фоне. Без уведомлений; обновляется только результат последней проверки.</string>
+    <string name="quiet_check_hint">Фоновая проверка связи раз в 10 минут, без уведомлений</string>
     <string name="rate_b">%1$.0f Б/с</string>
     <string name="rate_kb">%1$.0f КБ/с</string>
     <string name="rate_mb">%1$.1f МБ/с</string>
@@ -427,4 +427,35 @@
     <string name="warp_x_none_d">Туннель не нужен: выберите хотя бы одно приложение.</string>
     <string name="warp_x_foot">При ошибке WARP переключается на следующий конфиг сам. Трафик выбранных приложений не уходит мимо туннеля.</string>
     <string name="check_t_cf">Прямой путь закрыт</string>
+    <string name="settings_applied">Применяются сразу</string>
+    <string name="secret_show">Показать secret</string>
+    <string name="secret_hide">Скрыть secret</string>
+    <string name="fake_tls_sub">Маскировка под обычный сайт</string>
+    <string name="cfproxy_sub">Если прямой путь закрыт</string>
+    <string name="h2_media_sub">Быстрее фото и видео</string>
+    <string name="tls_fragment_sub">Против фильтрации по ClientHello</string>
+    <string name="edit_ok">Готово</string>
+    <string name="edit_cancel">Отмена</string>
+    <string name="adv_cf_title">Запасные пути через Cloudflare</string>
+    <string name="adv_cf_sub">Включаются, если прямой путь закрыт</string>
+    <string name="adv_cf_port">Порт Cloudflare</string>
+    <string name="adv_port_auto">Авто</string>
+    <string name="adv_port_443">443 (TLS)</string>
+    <string name="adv_port_80">80 (HTTP)</string>
+    <string name="adv_live">%1$d живых</string>
+    <string name="adv_check_domains">Проверить домены</string>
+    <string name="pool_ready_title">Готовых соединений</string>
+    <string name="pool_less">Меньше</string>
+    <string name="pool_more">Больше</string>
+    <string name="pool_ready">Готово %1$d из %2$d</string>
+    <string name="pool_hits">Попаданий %1$d%% (%2$d из %3$d)</string>
+    <string name="pool_hits_none">Попаданий —</string>
+    <string name="dc_ip_hint">Не грузятся фото и видео без Premium? Оставьте только строку с DC4.</string>
+    <string name="update_available_short">Доступна %1$s</string>
+    <string name="upd_now">Сейчас %1$s</string>
+    <string name="upd_downloaded">Загружено %1$d%%</string>
+    <string name="sys_battery_now_off_manual">Сейчас выключена</string>
+    <string name="autostart_sub">Запускать после включения телефона и обновления</string>
+    <string name="verbose_sub">Для поиска проблем. Журнал растёт быстрее</string>
+    <string name="update_auto_sub">При запуске приложения</string>
 </resources>

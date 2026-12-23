@@ -94,6 +94,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val upHistory = mutableStateListOf<Float>()
     var lastSession by mutableStateOf<LastSession?>(null); private set
     var diagLine by mutableStateOf(""); private set
+    var poolHits by mutableStateOf(0L); private set
+    var poolTotal by mutableStateOf(0L); private set
     var routesActive by mutableStateOf(RouteCounts.EMPTY); private set
     var routesTotal by mutableStateOf(RouteCounts.EMPTY); private set
     var dcRoutes by mutableStateOf<List<DcRoute>>(emptyList()); private set
@@ -642,6 +644,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastDown = down
         lastUp = up
         val total = st.optLong("pool_total")
+        poolHits = st.optLong("pool_hits")
+        poolTotal = total
         val pool = if (total > 0) "${st.optLong("pool_hits") * 100 / total}%" else "—"
         diagLine = str(
             R.string.diag_line,

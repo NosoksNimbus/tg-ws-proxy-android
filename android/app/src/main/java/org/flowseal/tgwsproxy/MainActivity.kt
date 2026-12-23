@@ -190,7 +190,7 @@ class MainActivity : ComponentActivity() {
                             onOpenLog = { overlay = 2 },
                             onHelp = { showHelp = true })
                         2 -> LogScreen(vm, onBack = { overlay = 1 })
-                        3 -> AdvancedScreen(vm, onBack = { overlay = 0 })
+                        3 -> AdvancedScreen(vm, onBack = { overlay = 0 }, onOpenCheck = { overlay = 6 })
                         4 -> SystemScreen(vm, onBack = { overlay = 0 })
                         5 -> WarpStatesScreen(onBack = { overlay = 0 })
                         6 -> CheckScreen(vm, onBack = { overlay = 0 },

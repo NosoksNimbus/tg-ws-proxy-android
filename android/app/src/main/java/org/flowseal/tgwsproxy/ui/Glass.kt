@@ -592,6 +592,7 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
     subtitleSize: Float = 12f,
     subtitleColor: Color = G.textDim,
+    subtitleLineHeight: Float = 0f,
     verticalPadding: Dp = 0.dp,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -613,7 +614,7 @@ fun ListRow(
         if (leading != null) leading()
         Column(Modifier.weight(1f)) {
             Txt(title, 14f, weight = FontWeight.SemiBold)
-            if (subtitle != null) Txt(subtitle, subtitleSize, color = subtitleColor)
+            if (subtitle != null) Txt(subtitle, subtitleSize, color = subtitleColor, lineHeight = subtitleLineHeight)
         }
         if (trailing != null) trailing()
     }
@@ -627,8 +628,10 @@ fun GlassSwitchRow(
     onChange: (Boolean) -> Unit,
     subtitle: String? = null,
     divider: Boolean = false,
+    minHeight: Dp = 56.dp,
+    subtitleLineHeight: Float = 0f,
 ) {
-    ListRow(title, subtitle = subtitle, divider = divider, minHeight = 56.dp) {
+    ListRow(title, subtitle = subtitle, divider = divider, minHeight = minHeight, subtitleLineHeight = subtitleLineHeight) {
         GlassToggle(checked, onChange)
     }
 }

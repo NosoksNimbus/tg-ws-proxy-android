@@ -112,24 +112,6 @@ private fun IconTile(icon: Int, tint: Color) {
     }
 }
 
-/** A tappable list row, at least 64dp tall, with a chevron on the right. */
-@Composable
-internal fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = G.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = G.textDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
-        }
-        GapW(8.dp)
-        Text("›", color = G.textDim, fontSize = 26.sp)
-    }
-}
-
-
 // ================================= Network ==================================================
 
 @Composable
@@ -450,67 +432,3 @@ private fun HistoryItem(r: CheckRun, divider: Boolean) {
             TagBadge(badgeText + if (r.vpn) " + VPN" else "", bg, fg, size = 11f, h = 8.dp, v = 3.dp, radius = 8.dp)
         })
 }
-
-// ================================= Settings =================================================
-
-@Composable
-fun SettingsScreen(vm: MainViewModel, onOpenAdvanced: () -> Unit = {}, onOpenSystem: () -> Unit = {}) {
-    val f = vm.form
-    TabColumn {
-        ScreenTitle(stringResource(R.string.tab_settings))
-
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.theme_title))
-            val themes = listOf(
-                AppTheme.GLASS to R.string.theme_glass, AppTheme.GTA to R.string.theme_gta,
-                AppTheme.AMOLED to R.string.theme_amoled, AppTheme.LIGHT to R.string.theme_light)
-            themes.chunked(2).forEachIndexed { i, rowItems ->
-                if (i > 0) GapH(10.dp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    rowItems.forEach { (t, label) ->
-                        GlassButton(stringResource(label),
-                            { Themes.current = t; Settings.setTheme(ctx, t.key) },
-                            Modifier.weight(1f), primary = Themes.current == t)
-                    }
-                }
-            }
-        }
-        GapH(16.dp)
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_connection))
-            GlassField(f.port, { f.port = it; f.portError = null },
-                stringResource(R.string.port), number = true, error = f.portError)
-            GlassField(f.secret, { f.secret = it; f.secretError = null },
-                stringResource(R.string.secret), error = f.secretError, mono = true)
-            GlassButton(stringResource(R.string.secret_new), { vm.newSecret() },
-                Modifier.padding(top = 6.dp))
-            GapH(8.dp)
-            GlassField(f.fakeTls, { f.fakeTls = it }, stringResource(R.string.fake_tls),
-                singleLine = true, mono = true)
-            Hint(stringResource(R.string.fake_tls_hint), Modifier.padding(top = 4.dp))
-        }
-
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_bypass))
-            GlassSwitchRow(stringResource(R.string.cfproxy), f.cfproxy, { f.cfproxy = it })
-            GlassSwitchRow(stringResource(R.string.h2_media), f.h2Media, { f.h2Media = it })
-            Hint(stringResource(R.string.h2_media_hint), Modifier.padding(top = 2.dp))
-            GlassSwitchRow(stringResource(R.string.tls_fragment), f.tlsFragment, { f.tlsFragment = it })
-            Hint(stringResource(R.string.tls_fragment_hint), Modifier.padding(top = 2.dp))
-        }
-
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth(), padding = 10.dp) {
-            LinkRow(stringResource(R.string.link_advanced), stringResource(R.string.link_advanced_sub), onOpenAdvanced)
-            LinkRow(stringResource(R.string.link_system), stringResource(R.string.link_system_sub), onOpenSystem)
-        }
-
-        GapH(16.dp)
-        GlassButton(stringResource(R.string.save), { vm.saveForm() },
-            Modifier.fillMaxWidth(), primary = true)
-    }
-}
-
