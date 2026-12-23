@@ -8,5 +8,5 @@
 - `GlassSegmented(options,selected,onSelect)` padding 3(+1) r14 bg=G.bg, items h38 r11 13/600.
 - `StatusPill(text,bg,fg,dot)`, `GlassChip(text,color)`, `TintTile(line1,line2,bg,fg)`, `Dot(color)`.
 - `PowerOrb(state,onClick)`, `Spark(values,modifier,color)`, `GlassNav(items,position,onSelect)` (caller: start/end/bottom 16).
-- Palette extras on `G`: divider, toggleOff, knobOn, knobOff, track, okBg/okText, warnBg/warnText/warnBorder/warnTitle/warnBody/warnOn, dangerText, neutralText, scrim, mono, qrCard.
-- Icons (res/drawable, stroke from concept SVG): ic_app_logo, ic_more_horiz, ic_power, ic_arrow_down/up, ic_qr, ic_copy, ic_nav_*, ic_close, ic_chevron_right.
+- Palette extras on `G`: divider, toggleOff, knobOn, knobOff, track, okBg/okText, warnBg/warnText/warnBorder/warnTitle/warnBody/warnOn, dangerText, neutralText, scrim, mono.
+- Icons (res/drawable, stroke from concept SVG): ic_app_logo, ic_more_horiz, ic_power, ic_arrow_down/up, ic_share, ic_copy, ic_nav_*, ic_close, ic_chevron_right.

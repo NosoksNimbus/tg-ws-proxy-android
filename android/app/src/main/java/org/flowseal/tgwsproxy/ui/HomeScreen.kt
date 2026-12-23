@@ -19,7 +19,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +53,6 @@ private fun routeGood(m: String) = m == "ws" || m == "h2"
 
 @Composable
 fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenNetwork: () -> Unit = {}) {
-    var showShare by rememberSaveable { mutableStateOf(false) }
-    if (showShare) ShareSheet(vm, onDismiss = { showShare = false })
     val on = vm.runState == RunState.ON
     TabColumn {
         // Header: height 56, padding 16 20 0 20; logo tile 32 r10, name Manrope 700 17, menu button 44 r14.
@@ -88,9 +85,7 @@ fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenNetwork: ()
             RouteCard(vm, onOpenNetwork, Modifier.padding(top = 12.dp))
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton(stringResource(R.string.open_in_telegram), { vm.openInTelegram() }, Modifier.weight(1f))
-                IconSquareButton(R.drawable.ic_qr, stringResource(R.string.qr_show), {
-                    if (vm.prepareShare()) showShare = true
-                })
+                IconSquareButton(R.drawable.ic_share, stringResource(R.string.share_link_desc), { vm.shareLink() })
                 IconSquareButton(R.drawable.ic_copy, stringResource(R.string.copy_link_desc), { vm.copyLink() })
             }
         } else {

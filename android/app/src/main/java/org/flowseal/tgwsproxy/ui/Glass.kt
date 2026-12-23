@@ -105,8 +105,6 @@ class Palette(
     val scrim: Color,
     /** Monospace values: port, secret, link (#9AD2FF). */
     val mono: Color,
-    /** White card that holds the QR code (#F4F8FF). */
-    val qrCard: Color,
     val dark: Boolean = true,
     /** Green status card: border (#1D5A44), title (#A7F3D0), body (#8FD0B5), inner tile (#0B1F19), tile value (#D1FAE5). */
     val okBorder: Color = Color(0xFF1D5A44), val okTitle: Color = Color(0xFFA7F3D0), val okBody: Color = Color(0xFF8FD0B5),
@@ -131,7 +129,7 @@ private val darkPalette = Palette(
     warnBg = Color(0xFF2E2410), warnText = Color(0xFFF5C86B), warnBorder = Color(0xFF5A4417),
     warnTitle = Color(0xFFFBD38D), warnBody = Color(0xFFE5C98E), warnOn = Color(0xFF2A1D04),
     dangerText = Color(0xFFFCA5A5), neutralText = Color(0xFFB7C6DD), scrim = Color(0xFF070C16),
-    mono = Color(0xFF9AD2FF), qrCard = Color(0xFFF4F8FF))
+    mono = Color(0xFF9AD2FF))
 
 // "GTA" keeps its warm accent but lives on the same flat surfaces.
 private val gtaPalette = Palette(
@@ -144,7 +142,7 @@ private val gtaPalette = Palette(
     warnBg = Color(0xFF33200F), warnText = Color(0xFFFFC27A), warnBorder = Color(0xFF5E3B17),
     warnTitle = Color(0xFFFFD39E), warnBody = Color(0xFFE9C9A0), warnOn = Color(0xFF2A1604),
     dangerText = Color(0xFFFFA8A8), neutralText = Color(0xFFD0C0E8), scrim = Color(0xFF0C0618),
-    mono = Color(0xFFFF9FCF), qrCard = Color(0xFFFFF6FB),
+    mono = Color(0xFFFF9FCF),
     okBorder = Color(0xFF1F5A60), okTitle = Color(0xFFB6F7F8), okBody = Color(0xFF7CC7CB), okDeep = Color(0xFF0A2328), okValue = Color(0xFFD6FBFC),
     infoBg = Color(0xFF2B1238), infoBorder = Color(0xFF7A3A8E),
     mobBg = Color(0xFF2E1650), mobFg = Color(0xFFD2BFFF), wifiBg = Color(0xFF3A1A4F), wifiFg = Color(0xFFFF9FCF),
@@ -160,7 +158,7 @@ private val amoledPalette = Palette(
     warnBg = Color(0xFF241B0B), warnText = Color(0xFFF5C86B), warnBorder = Color(0xFF4A3813),
     warnTitle = Color(0xFFFBD38D), warnBody = Color(0xFFE5C98E), warnOn = Color(0xFF2A1D04),
     dangerText = Color(0xFFFCA5A5), neutralText = Color(0xFFB7C6DD), scrim = Color(0xFF000000),
-    mono = Color(0xFF9AD2FF), qrCard = Color(0xFFF4F8FF),
+    mono = Color(0xFF9AD2FF),
     okDeep = Color(0xFF071813), infoBg = Color(0xFF0A1626), infoBorder = Color(0xFF1F4770), mobBg = Color(0xFF1A1230),
     wifiBg = Color(0xFF0C1E36), redBg = Color(0xFF2E1418), radioOff = Color(0xFF3F4D69))
 
@@ -174,7 +172,7 @@ private val lightPalette = Palette(
     warnBg = Color(0xFFFDF1D8), warnText = Color(0xFF8A5A0B), warnBorder = Color(0xFFEBCB8B),
     warnTitle = Color(0xFF7A4E08), warnBody = Color(0xFF8A5F14), warnOn = Color(0xFFFFFFFF),
     dangerText = Color(0xFFDC2626), neutralText = Color(0xFF4B5B75), scrim = Color(0xFFD9E1EE),
-    mono = Color(0xFF1366B5), qrCard = Color(0xFFFFFFFF), dark = false,
+    mono = Color(0xFF1366B5), dark = false,
     okBorder = Color(0xFF9BDDBF), okTitle = Color(0xFF0B7A55), okBody = Color(0xFF1C8A63), okDeep = Color(0xFFC9EEDC), okValue = Color(0xFF0B5E42),
     infoBg = Color(0xFFE4F0FC), infoBorder = Color(0xFF9CC3EA),
     mobBg = Color(0xFFEDE7FB), mobFg = Color(0xFF5B3FC0), wifiBg = Color(0xFFDCEBFB), wifiFg = Color(0xFF1366B5),
@@ -231,7 +229,6 @@ object G {
     val neutralText get() = Themes.palette.neutralText
     val scrim get() = Themes.palette.scrim
     val mono get() = Themes.palette.mono
-    val qrCard get() = Themes.palette.qrCard
     val okBorder get() = Themes.palette.okBorder
     val okTitle get() = Themes.palette.okTitle
     val okBody get() = Themes.palette.okBody
@@ -519,7 +516,7 @@ fun TagBadge(
 
 /**
  * Square icon button with a border. 44dp: radius 14, fill surface, icon 20 (header menu button).
- * Larger (52dp): radius 16, fill raised, icon 22 (QR / copy).
+ * Larger (52dp): radius 16, fill raised, icon 22 (share / copy).
  */
 @Composable
 fun IconSquareButton(

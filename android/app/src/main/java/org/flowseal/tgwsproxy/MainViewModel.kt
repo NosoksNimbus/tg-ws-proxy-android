@@ -339,39 +339,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    // ============================ share sheet (QR / link) =================================
+    // ============================ share link ==============================================
 
-    /** Full tg://proxy link currently shown in the share sheet (drives the QR code). */
-    var shareLinkText by mutableStateOf("")
-        private set
-
-    /** The same link with the secret hidden, for display only. */
-    var shareLinkMasked by mutableStateOf("")
-        private set
-
-    fun refreshShareLink() {
-        val link = Settings.link(ctx)
-        val sec = Settings.secret(ctx)
-        shareLinkText = link
-        // Concept: "secret=ee" + 8 bullets + last four characters.
-        val head = link.substringBefore("secret=") + "secret="
-        val value = link.substringAfter("secret=")
-        shareLinkMasked = head + value.take(2) + "\u2022".repeat(8) + value.takeLast(4)
-    }
-
-    /** Saves the form (so the link matches the proxy) and refreshes the share link. */
-    fun prepareShare(): Boolean {
-        if (!saveForm()) return false
-        refreshShareLink()
-        return true
-    }
-
+    /** Saves the form (so the link matches the proxy) and shares the tg://proxy link via ACTION_SEND. */
     fun shareLink() {
         if (!saveForm()) return
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, Settings.link(ctx))
         ctx.startActivity(
-            Intent.createChooser(send, str(R.string.share_sheet_share))
+            Intent.createChooser(send, str(R.string.share_link_desc))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -379,7 +355,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun regenerateSecret() {
         newSecret()
         saveForm()
-        refreshShareLink()
     }
 
     fun requestIgnoreBattery() {

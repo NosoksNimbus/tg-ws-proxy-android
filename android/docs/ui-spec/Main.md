@@ -18,5 +18,5 @@
 | Route title | "Маршрут" Manrope 700 15; link "Подробнее" 13/600 #6CC0FF |
 | Diagram | margin-top 12; Telegram 68x36 r12 #162036 12/600; mid flex1 padding 0/6 gap3: label 11/600 #6EE7B7, bar h3 r2 #34D399; DC2 56x36 |
 | DC tiles | margin-top 12 gap 8, flex1 r12 padding 6/8 11/15; green #0F2A22/#6EE7B7, amber #2E2410/#F5C86B; line 2 weight 600 |
-| Buttons | margin-top 12 padding 0 20 gap 10; primary flex1 h52 r16 #3AA6FF text #06101F Inter 15/600; QR + copy 52x52 r16 border #24324F bg #162036 icon 22 stroke 2 |
+| Buttons | margin-top 12 padding 0 20 gap 10; primary flex1 h52 r16 #3AA6FF text #06101F Inter 15/600; share + copy icon buttons 52x52 r16 border #24324F bg #162036 icon 22 (share: stroke 2.2, ACTION_SEND of the tg://proxy link) |
 | Nav | left/right/bottom 16, h64, r24, bg #121A2B border 1, padding 6, gap 4; item r18 icon 22 + label 11/600 gap 2; active bg #1B2A47 #6CC0FF, else #8FA1BC |

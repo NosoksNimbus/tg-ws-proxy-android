@@ -1,0 +1,13 @@
+<!-- Share icon (viewBox 24, stroke 2.2, round caps), same style as the other stroke icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M18,2a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6,9a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M18,16a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8.6,13.5L15.4,17.5M15.4,6.5L8.6,10.5" />
+</vector>
