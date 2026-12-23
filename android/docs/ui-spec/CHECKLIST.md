@@ -15,3 +15,16 @@
 - List rows/dividers #1E2A44 -> Glass.kt ListRow
 - Sheet r28, border-top, handle 40x4, h694, pad 12/20/20, scrim #070C16 -> ui/ShareSheet.kt ShareSheet
 - QR card pad14 r20 188 -> ShareSheet.kt QrView; link box, buttons, danger, hint -> ShareSheet.kt
+- Card content-box (border outside padding) -> Glass.kt GlassCard (extra 1dp inset); ListRow divider outside min-height
+- Back header h56 12/20, back 44 r14 icon 22, title 22/800 -> Screens.kt DetailHeader
+- Network badge 4/10 r10, notice card 40 circle/16-22/13-19 -> Glass.kt TagBadge/NoticeCard; Screens.kt NetworkScreen
+- Link rows min64 tile 40 r12 icon 20 + chevron -> Screens.kt NetworkScreen (ListRow leading/trailing)
+- WARP suggestion card #101E36/#2A5A94, button 44 -> Glass.kt InfoCard/AccentButton; Screens.kt NetworkScreen
+- Check: again button 40, route rows 28 circle, WARP card 48 button -> Screens.kt CheckScreen; Glass.kt OutlineButton
+- Traffic: segmented, totals, split bar 10, chart 320x84 bars, day labels, history rows 10/0 + badge 3/8 -> Screens.kt TrafficScreen/HistoryItem; TrafficStore.days
+- Warp header help 44, status card r22 + 48 circle + tiles -> WarpScreen.kt; WarpCard.kt WarpStatusCard/StatTile
+- Configs card 12/16/4/16, add 36, radio 24 r10 -> WarpCard.kt WarpConfigsCard
+- Apps card avatars 46 overlap -10, pick 44 -> WarpCard.kt WarpAppsCard
+- Switch card 4/16 rows 56 -> WarpCard.kt WarpSwitchesCard
+- WarpApps full screen: search 48, chips 40, list rows 60, checkbox 24 r7, done 52 -> WarpCard.kt WarpAppsScreen/PresetChip; MainActivity overlay 8
+- WarpStates items r18 12/14 dot 12 -> SubScreens.kt WarpStatesScreen

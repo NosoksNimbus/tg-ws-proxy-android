@@ -1,91 +1,114 @@
 package org.flowseal.tgwsproxy.ui
 
+import android.content.Context
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import org.flowseal.tgwsproxy.WarpManager
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import android.text.format.DateUtils
-import org.flowseal.tgwsproxy.Net
-import org.flowseal.tgwsproxy.TrafficStore
-import org.flowseal.tgwsproxy.BuildConfig
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.flowseal.tgwsproxy.CheckRun
 import org.flowseal.tgwsproxy.MainViewModel
+import org.flowseal.tgwsproxy.Net
 import org.flowseal.tgwsproxy.R
 import org.flowseal.tgwsproxy.RunState
 import org.flowseal.tgwsproxy.Settings
+import org.flowseal.tgwsproxy.TrafficStore
+import org.flowseal.tgwsproxy.WarpManager
 
 @Composable
-internal fun TabColumn(content: @Composable () -> Unit) {
+internal fun TabColumn(bottom: Dp = 120.dp, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
     ) {
         content()
-        GapH(120.dp)
+        GapH(bottom)
     }
 }
 
-// ================================= Network ==================================================
-
-@Composable
-fun NetworkScreen(vm: MainViewModel, onOpenWarp: () -> Unit = {}) {
-    // 0 = overview, 1 = connectivity check, 2 = traffic
-    var detail by rememberSaveable { mutableStateOf(0) }
-    BackHandler(enabled = detail != 0) { detail = 0 }
-    when (detail) {
-        1 -> CheckDetail(vm, onBack = { detail = 0 })
-        2 -> TrafficDetail(vm, onBack = { detail = 0 })
-        else -> NetworkOverview(vm, onOpenWarp, onOpenCheck = { detail = 1 }, onOpenTraffic = { detail = 2 })
+/** Bytes as in the concept: one decimal, locale decimal separator, unit GB / MB / KB / B. */
+internal fun fmtBytes(ctx: Context, b: Long): String {
+    val loc = java.util.Locale.getDefault()
+    return when {
+        b >= 1L shl 30 -> String.format(loc, "%.1f %s", b / 1073741824.0, ctx.getString(R.string.unit_gb))
+        b >= 1L shl 20 -> String.format(loc, "%.1f %s", b / 1048576.0, ctx.getString(R.string.unit_mb))
+        b >= 1L shl 10 -> String.format(loc, "%.0f %s", b / 1024.0, ctx.getString(R.string.unit_kb))
+        else -> "$b ${ctx.getString(R.string.unit_b)}"
     }
 }
 
+/**
+ * Detail page header: h56, padding 16/20/0/12, gap 8; back button 44x44 r14 (icon 22, stroke 2.2),
+ * title Manrope 800 [titleSize] (22 default, 20 on WARP pages) flex 1, optional [trailing].
+ */
 @Composable
-fun DetailHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun DetailHeader(
+    title: String, onBack: () -> Unit, modifier: Modifier = Modifier,
+    titleSize: Float = 22f, trailing: (@Composable () -> Unit)? = null,
+) {
     val back = stringResource(R.string.back)
-    Row(modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth().height(56.dp).padding(start = 12.dp, end = 20.dp, top = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Box(
-            Modifier.size(44.dp).clip(CircleShape)
-                .clickable(onClick = onBack)
+            Modifier.requiredSize(44.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onBack)
                 .semantics { contentDescription = back },
             contentAlignment = Alignment.Center,
         ) {
-            Text("←", color = G.text, fontSize = 24.sp)
+            Icon(painterResource(R.drawable.ic_back), null, tint = G.text, modifier = Modifier.size(22.dp))
         }
-        GapW(8.dp)
-        Text(title, color = G.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Heading(title, titleSize, Modifier.weight(1f), weight = FontWeight.ExtraBold)
+        if (trailing != null) trailing()
+    }
+}
+
+/** 40x40 r12 raised tile with a 20dp icon (Network link rows). */
+@Composable
+private fun IconTile(icon: Int, tint: Color) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(G.raised), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -106,9 +129,11 @@ internal fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
     }
 }
 
+
+// ================================= Network ==================================================
+
 @Composable
-private fun NetworkOverview(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenCheck: () -> Unit, onOpenTraffic: () -> Unit) {
-    val f = vm.form
+fun NetworkScreen(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenCheck: () -> Unit, onOpenTraffic: () -> Unit) {
     val ctx = LocalContext.current
     val net = remember(vm.runState, vm.routesActive, vm.vpnActive) { Net.current(ctx) }
     val netName = stringResource(when (net) {
@@ -116,6 +141,8 @@ private fun NetworkOverview(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenChe
         Net.MOBILE -> R.string.traffic_mobile
         else -> R.string.net_other
     }) + if (vm.vpnActive) " + VPN" else ""
+    val badgeBg = when (net) { Net.WIFI -> G.wifiBg; Net.MOBILE -> G.mobBg; else -> G.raised }
+    val badgeFg = when (net) { Net.WIFI -> G.wifiFg; Net.MOBILE -> G.mobFg; else -> G.textDim }
 
     // Current route, in plain words: live counters first, then the last known per-DC route.
     val a = vm.routesActive
@@ -127,16 +154,22 @@ private fun NetworkOverview(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenChe
         a.h2 > 0 -> "h2"
         else -> vm.dcRoutes.firstOrNull { it.method.isNotEmpty() }?.method ?: ""
     }
-    val summary = when (vm.runState) {
-        RunState.OFF -> R.string.net_sum_off
-        RunState.STARTING -> R.string.state_starting
-        RunState.ERROR -> R.string.state_error
+    val title: String
+    var body: String? = null
+    val tone: NoticeTone
+    when (vm.runState) {
+        RunState.OFF -> { title = stringResource(R.string.net_sum_off); tone = NoticeTone.NEUTRAL }
+        RunState.STARTING -> { title = stringResource(R.string.state_starting); tone = NoticeTone.NEUTRAL }
+        RunState.ERROR -> { title = stringResource(R.string.state_error); tone = NoticeTone.WARN }
         RunState.ON -> when (method) {
-            "ws" -> R.string.net_sum_ws
-            "worker", "cf" -> R.string.net_sum_cf
-            "tcp" -> R.string.route_sum_tcp
-            "h2" -> R.string.route_sum_h2
-            else -> R.string.net_sum_idle
+            "ws" -> { title = stringResource(R.string.net_sum_ws); tone = NoticeTone.OK }
+            "worker", "cf" -> {
+                title = stringResource(R.string.net_cf_title); body = stringResource(R.string.net_cf_body)
+                tone = NoticeTone.WARN
+            }
+            "tcp" -> { title = stringResource(R.string.route_sum_tcp); tone = NoticeTone.WARN }
+            "h2" -> { title = stringResource(R.string.route_sum_h2); tone = NoticeTone.WARN }
+            else -> { title = stringResource(R.string.net_sum_idle); tone = NoticeTone.NEUTRAL }
         }
     }
 
@@ -153,8 +186,7 @@ private fun NetworkOverview(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenChe
     }
     val week = remember(vm.totals) { TrafficStore.week(ctx) }
     val trafficSub = stringResource(
-        R.string.traffic_row_sub,
-        TrafficStore.format(week.mobDown + week.wifiDown), TrafficStore.format(week.mobUp + week.wifiUp))
+        R.string.traffic_row_sub, fmtBytes(ctx, week.mobDown + week.mobUp + week.wifiDown + week.wifiUp))
 
     val suggestWarp = remember(vm.checkHistory) {
         val l = vm.checkHistory.lastOrNull()
@@ -163,148 +195,260 @@ private fun NetworkOverview(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenChe
     }
 
     TabColumn {
-        ScreenTitle(stringResource(R.string.tab_network))
+        ScreenHeader(stringResource(R.string.tab_network), trailing = { TagBadge(netName, badgeBg, badgeFg) })
 
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle(stringResource(R.string.net_summary_title), Modifier.weight(1f))
-                GlassChip(netName, G.cyan)
-            }
-            Text(stringResource(summary), color = G.text, fontSize = 15.sp, lineHeight = 21.sp)
-        }
+        GapH(12.dp)
+        NoticeCard(title, body, tone, Modifier.fillMaxWidth())
 
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth(), padding = 10.dp) {
-            LinkRow(stringResource(R.string.sec_check), checkSub, onOpenCheck)
-            LinkRow(stringResource(R.string.net_row_traffic), trafficSub, onOpenTraffic)
+        GapH(12.dp)
+        ListCard(Modifier.fillMaxWidth(), verticalPadding = 2.dp) {
+            ListRow(
+                stringResource(R.string.sec_check), subtitle = checkSub, minHeight = 64.dp, onClick = onOpenCheck,
+                leading = { IconTile(R.drawable.ic_pulse, G.chipText) }, trailing = { ChevronIcon() })
+            ListRow(
+                stringResource(R.string.net_row_traffic), subtitle = trafficSub, divider = false, minHeight = 64.dp,
+                onClick = onOpenTraffic,
+                leading = { IconTile(R.drawable.ic_bars, G.violet) }, trailing = { ChevronIcon() })
         }
 
         if (suggestWarp) {
-            GapH(16.dp)
-            GlassCard(Modifier.fillMaxWidth(), padding = 12.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.warp_suggest), color = G.text, fontSize = 14.sp,
-                        modifier = Modifier.weight(1f))
-                    GapW(8.dp)
-                    GlassButton(stringResource(R.string.warp_suggest_open), onOpenWarp)
+            GapH(12.dp)
+            InfoCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Heading(stringResource(R.string.warp_suggest), 15f, color = G.mono)
+                        Txt(stringResource(R.string.warp_suggest_body), 12f, Modifier.padding(top = 2.dp),
+                            G.neutralText, lineHeight = 17f)
+                    }
+                    AccentButton(
+                        stringResource(R.string.warp_suggest_open), onOpenWarp,
+                        height = 44.dp, textSize = 14f, horizontalPadding = 16.dp)
                 }
             }
-        }
-
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_profiles))
-            GlassField(
-                f.poolMobile, { f.poolMobile = it; f.poolMobileError = null },
-                stringResource(R.string.pool_mobile), number = true, error = f.poolMobileError)
-            GlassSwitchRow(stringResource(R.string.profile_enable), f.profiles, { f.profiles = it })
-            if (f.profiles) {
-                GlassField(
-                    f.poolWifi, { f.poolWifi = it; f.poolWifiError = null },
-                    stringResource(R.string.pool_wifi), number = true, error = f.poolWifiError)
-            }
-            Hint(stringResource(R.string.pool_size_hint), Modifier.padding(top = 4.dp))
-            Hint(stringResource(R.string.profile_hint), Modifier.padding(top = 4.dp))
-            GapH(10.dp)
-            GlassButton(stringResource(R.string.save), { vm.saveForm() }, Modifier.fillMaxWidth())
         }
     }
 }
 
-@Composable
-private fun CheckDetail(vm: MainViewModel, onBack: () -> Unit) {
-    val ctx = LocalContext.current
-    val warpConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        vm.enableWarpAndRecheck()
-    }
-    TabColumn {
-        DetailHeader(stringResource(R.string.sec_check), onBack)
+// ================================= Check ====================================================
 
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_check))
-            Hint(stringResource(R.string.check_hint))
+private fun routeSub(name: String): Int? = when {
+    name.startsWith("WS") -> R.string.check_sub_ws
+    name.startsWith("CF") || name.startsWith("Worker") -> R.string.check_sub_cf
+    name.startsWith("TCP") -> R.string.check_sub_tcp
+    name.startsWith("NET") -> R.string.check_sub_net
+    else -> null
+}
+
+@Composable
+fun CheckScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWarp: () -> Unit) {
+    val ctx = LocalContext.current
+    BackHandler(onBack = onBack)
+    val lines = vm.checkLines
+    val ws = lines.any { it.ok && it.name.startsWith("WS") }
+    val cf = lines.any { it.ok && (it.name.startsWith("CF") || it.name.startsWith("Worker")) }
+    val tcp = lines.any { it.ok && it.name.startsWith("TCP") }
+    val net = lines.any { it.ok && it.name.startsWith("NET") }
+    val verdict = vm.checkVerdict
+    val showWarp = lines.isNotEmpty() && !ws && !vm.checkRunning && !WarpManager.enabled(ctx)
+
+    Column(Modifier.fillMaxSize()) {
+        DetailHeader(stringResource(R.string.sec_check), onBack, trailing = {
+            OutlineButton(
+                stringResource(if (vm.checkRunning) R.string.check_running else R.string.check_again),
+                { vm.runCheck() }, height = 40.dp, textSize = 13f, hPad = 15.dp, fill = G.surface,
+                enabled = !vm.checkRunning)
+        })
+        TabColumn(bottom = 20.dp) {
             GapH(12.dp)
-            GlassButton(
-                stringResource(if (vm.checkRunning) R.string.check_running else R.string.check_run),
-                { vm.runCheck() }, Modifier.fillMaxWidth(), primary = true, enabled = !vm.checkRunning)
-            vm.checkLines.forEach { l ->
-                // Long details (e.g. "ip tcp ok (443:y 80:y), handshake: timeout") go under the name;
-                // otherwise the name column gets squeezed to nothing and wraps letter by letter.
-                val long = l.detail.length > 14
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(if (l.ok) G.mint else G.danger)
-                    GapW(10.dp)
+            if (lines.isNotEmpty()) {
+                when {
+                    ws -> NoticeCard(stringResource(R.string.check_t_ws), verdict, NoticeTone.OK, Modifier.fillMaxWidth())
+                    cf -> NoticeCard(stringResource(R.string.check_t_cf), stringResource(R.string.check_b_cf),
+                        NoticeTone.WARN, Modifier.fillMaxWidth())
+                    tcp -> NoticeCard(stringResource(R.string.check_t_tcp), verdict, NoticeTone.WARN, Modifier.fillMaxWidth())
+                    net -> NoticeCard(stringResource(R.string.check_t_filtered), verdict, NoticeTone.WARN, Modifier.fillMaxWidth())
+                    else -> NoticeCard(stringResource(R.string.check_t_none), verdict, NoticeTone.WARN, Modifier.fillMaxWidth())
+                }
+                GapH(12.dp)
+                ListCard(Modifier.fillMaxWidth(), verticalPadding = 6.dp) {
+                    lines.forEachIndexed { i, l ->
+                        val isTcp = l.name.startsWith("TCP")
+                        val sub = if (!l.ok) l.detail else routeSub(l.name)?.let { stringResource(it) }
+                        val (tile, icon, tint, valueColor) = when {
+                            !l.ok -> RouteStyle(G.redBg, R.drawable.ic_cross_3, G.danger, G.dangerText)
+                            isTcp -> RouteStyle(G.warnBg, R.drawable.ic_alert_3, G.amber, G.warnText)
+                            else -> RouteStyle(G.okBg, R.drawable.ic_check_3, G.mint, G.okText)
+                        }
+                        ListRow(
+                            l.name, subtitle = sub, divider = i != lines.lastIndex, minHeight = 0.dp,
+                            verticalPadding = 11.dp,
+                            leading = {
+                                Box(Modifier.size(28.dp).clip(CircleShape).background(tile), contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
+                                }
+                            },
+                            trailing = {
+                                Txt(if (l.ok) l.detail else stringResource(R.string.check_closed), 13f,
+                                    color = valueColor, weight = FontWeight.SemiBold)
+                            })
+                    }
+                }
+                if (showWarp) {
+                    GapH(12.dp)
+                    InfoCard(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(painterResource(R.drawable.ic_shield_22), null, tint = G.mono, modifier = Modifier.size(18.dp))
+                            Heading(stringResource(R.string.check_warp_title), 15f, color = G.mono)
+                        }
+                        Txt(stringResource(R.string.check_warp_body), 13f, Modifier.padding(top = 6.dp),
+                            G.neutralText, lineHeight = 19f)
+                        AccentButton(
+                            stringResource(R.string.check_warp_open), onOpenWarp,
+                            Modifier.padding(top = 12.dp).fillMaxWidth(), height = 48.dp)
+                    }
+                }
+            } else if (verdict != null) {
+                NoticeCard(stringResource(R.string.check_t_failed), verdict, NoticeTone.WARN, Modifier.fillMaxWidth())
+            } else {
+                Hint(stringResource(R.string.check_hint))
+            }
+        }
+    }
+}
+
+private data class RouteStyle(val tile: Color, val icon: Int, val tint: Color, val value: Color)
+
+// ================================= Traffic ==================================================
+
+@Composable
+fun TrafficScreen(vm: MainViewModel, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    BackHandler(onBack = onBack)
+    var range by rememberSaveable { mutableStateOf("7") }
+    val days = remember(vm.totals) { TrafficStore.days(ctx, 30) }
+    val sel = days.takeLast(range.toInt())
+    val wifi = sel.sumOf { it.wifi }
+    val mob = sel.sumOf { it.mobile }
+    val week = days.takeLast(7)
+    val dayFmt = remember { java.text.SimpleDateFormat("EE", java.util.Locale.getDefault()) }
+    val chartDesc = stringResource(R.string.traffic_chart_desc)
+
+    Column(Modifier.fillMaxSize()) {
+        DetailHeader(stringResource(R.string.traffic_screen_title), onBack)
+        TabColumn(bottom = 20.dp) {
+            GapH(8.dp)
+            GlassCard(Modifier.fillMaxWidth()) {
+                GlassSegmented(
+                    listOf("1" to stringResource(R.string.traffic_today), "7" to stringResource(R.string.range_7d),
+                        "30" to stringResource(R.string.range_30d)),
+                    range, { range = it })
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(l.name, color = G.text, fontSize = 14.sp)
-                        if (long) {
-                            Text(l.detail, color = G.textDim, fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 2.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Dot(G.cyan)
+                            Txt(stringResource(R.string.traffic_wifi), 12f, color = G.textDim)
+                        }
+                        Heading(fmtBytes(ctx, wifi), 22f, weight = FontWeight.ExtraBold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Dot(G.violet)
+                            Txt(stringResource(R.string.traffic_mobile_net), 12f, color = G.textDim)
+                        }
+                        Heading(fmtBytes(ctx, mob), 22f, weight = FontWeight.ExtraBold)
+                    }
+                }
+                Row(Modifier.padding(top = 10.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
+                    val total = wifi + mob
+                    if (total <= 0L) {
+                        Box(Modifier.weight(1f).fillMaxSize().background(G.track))
+                    } else {
+                        if (wifi > 0L) Box(Modifier.weight(wifi.toFloat()).fillMaxSize().background(G.cyan))
+                        if (mob > 0L) Box(Modifier.weight(mob.toFloat()).fillMaxSize().background(G.violet))
+                    }
+                }
+                GapH(14.dp)
+                val blue = G.cyan
+                val violet = G.violet
+                Canvas(Modifier.fillMaxWidth().height(84.dp).semantics { contentDescription = chartDesc }) {
+                    // viewBox 0 0 320 84, preserveAspectRatio none; bars 30 wide every 45 from x=8, baseline y=76.
+                    val sx = size.width / 320f
+                    val sy = size.height / 84f
+                    val maxTotal = week.maxOfOrNull { it.wifi + it.mobile } ?: 0L
+                    if (maxTotal > 0L) {
+                        val k = 68f / maxTotal
+                        week.forEachIndexed { i, d ->
+                            val x = 8f + 45f * i
+                            val hb = d.wifi * k
+                            val hv = d.mobile * k
+                            if (hb > 0f) {
+                                val rx = minOf(6f, hb / 2f)
+                                drawRoundRect(blue, Offset(x * sx, (76f - hb) * sy), Size(30f * sx, hb * sy),
+                                    CornerRadius(rx * sx, rx * sy))
+                            }
+                            if (hv > 0f) {
+                                val rx = minOf(4f, hv / 2f)
+                                drawRoundRect(violet, Offset(x * sx, (76f - hb - hv) * sy), Size(30f * sx, hv * sy),
+                                    CornerRadius(rx * sx, rx * sy))
+                            }
                         }
                     }
-                    if (!long) {
-                        GapW(8.dp)
-                        Text(l.detail, color = G.textDim, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp).padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    week.forEach { d ->
+                        Txt(dayFmt.format(java.util.Date(d.time)).replaceFirstChar { it.uppercase() }, 11f, color = G.textDim)
                     }
                 }
             }
-            vm.checkVerdict?.let {
-                Text(it, color = G.cyan, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
-            }
-            if (vm.checkFiltered && !vm.checkRunning) {
-                GapH(10.dp)
-                if (WarpManager.hasConfig(ctx)) {
-                    GlassButton(stringResource(R.string.check_enable_warp), {
-                        val i = WarpManager.vpnPermissionIntent(ctx)
-                        if (i != null) warpConsent.launch(i) else vm.enableWarpAndRecheck()
-                    }, Modifier.fillMaxWidth(), primary = true)
+
+            GapH(12.dp)
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Heading(stringResource(R.string.check_history), 15f)
+                    Txt(stringResource(R.string.hist_last), 12f, color = G.textDim)
+                }
+                val hist = vm.checkHistory.reversed()
+                if (hist.isEmpty()) {
+                    Hint(stringResource(R.string.check_history_empty), Modifier.padding(vertical = 10.dp))
                 } else {
-                    Hint(stringResource(R.string.check_warp_no_config))
+                    hist.forEachIndexed { i, r -> HistoryItem(r, divider = i != hist.lastIndex) }
                 }
             }
         }
-
-        GapH(16.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.check_history))
-            if (vm.checkHistory.isEmpty()) {
-                Hint(stringResource(R.string.check_history_empty))
-            } else {
-                Hint(stringResource(R.string.check_history_graph))
-                Spark(vm.checkHistory.map { it.reachable.toFloat() + 0.2f },
-                    Modifier.fillMaxWidth().height(56.dp).padding(top = 8.dp))
-                vm.checkHistory.takeLast(8).reversed().forEach { r -> HistoryRow(r) }
-                GapH(10.dp)
-                GlassButton(stringResource(R.string.check_history_clear), { vm.clearCheckHistory() },
-                    Modifier.fillMaxWidth())
-            }
-        }
     }
 }
 
 @Composable
-private fun TrafficDetail(vm: MainViewModel, onBack: () -> Unit) {
-    TabColumn {
-        DetailHeader(stringResource(R.string.sec_traffic), onBack)
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle(stringResource(R.string.sec_traffic))
-            val t = vm.totals
-            TrafficRow(stringResource(R.string.traffic_today), stringResource(R.string.traffic_mobile), t.todayMobile)
-            TrafficRow("", stringResource(R.string.traffic_wifi), t.todayWifi)
-            TrafficRow(stringResource(R.string.traffic_month), stringResource(R.string.traffic_mobile), t.monthMobile)
-            TrafficRow("", stringResource(R.string.traffic_wifi), t.monthWifi)
-            GapH(10.dp)
-            GlassButton(stringResource(R.string.traffic_reset), { vm.resetTraffic() }, Modifier.fillMaxWidth())
-        }
+private fun HistoryItem(r: CheckRun, divider: Boolean) {
+    val timeFmt = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+    val dayFmt = remember { java.text.SimpleDateFormat("dd.MM, HH:mm", java.util.Locale.getDefault()) }
+    val d = java.util.Date(r.time)
+    val title = when {
+        DateUtils.isToday(r.time) -> stringResource(R.string.hist_today, timeFmt.format(d))
+        DateUtils.isToday(r.time + DateUtils.DAY_IN_MILLIS) -> stringResource(R.string.hist_yesterday, timeFmt.format(d))
+        else -> dayFmt.format(d)
     }
-}
-
-@Composable
-private fun TrafficRow(period: String, kind: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(period, color = G.textDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(kind, color = G.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = G.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+    val best = listOf(
+        R.string.hist_r_ws to r.ws, R.string.hist_r_cf to r.cf, R.string.hist_r_tcp to r.tcp,
+    ).filter { it.second != null }.minByOrNull { it.second!! }
+    val sub = if (best == null) stringResource(R.string.hist_none)
+    else stringResource(R.string.hist_sub, r.reachable, 3, stringResource(best.first), best.second!!)
+    val dot = when (r.reachable) { 3 -> G.mint; 0 -> G.danger; else -> G.amber }
+    val (badgeText, bg, fg) = when (r.net) {
+        "WIFI" -> Triple(stringResource(R.string.traffic_wifi), G.wifiBg, G.wifiFg)
+        "MOBILE" -> Triple(stringResource(R.string.traffic_mobile), G.mobBg, G.mobFg)
+        else -> Triple(stringResource(R.string.net_other), G.raised, G.textDim)
     }
+    ListRow(
+        title, subtitle = sub, divider = divider, minHeight = 0.dp, verticalPadding = 10.dp,
+        leading = { Box(Modifier.size(10.dp).clip(CircleShape).background(dot)) },
+        trailing = {
+            TagBadge(badgeText + if (r.vpn) " + VPN" else "", bg, fg, size = 11f, h = 8.dp, v = 3.dp, radius = 8.dp)
+        })
 }
 
 // ================================= Settings =================================================
@@ -370,33 +514,3 @@ fun SettingsScreen(vm: MainViewModel, onOpenAdvanced: () -> Unit = {}, onOpenSys
     }
 }
 
-@Composable
-private fun HistoryRow(r: org.flowseal.tgwsproxy.CheckRun) {
-    val fmt = remember { java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()) }
-    val net = stringResource(when (r.net) {
-        "WIFI" -> R.string.traffic_wifi
-        "MOBILE" -> R.string.traffic_mobile
-        else -> R.string.net_other
-    })
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Row(Modifier.fillMaxWidth()) {
-            Text(fmt.format(java.util.Date(r.time)), color = G.textDim, fontSize = 12.sp,
-                modifier = Modifier.weight(1f))
-            Text(net + if (r.vpn) " + VPN" else "", color = G.textDim, fontSize = 12.sp)
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Route("WS", r.ws)
-            Route("CF", r.cf)
-            Route("TCP", r.tcp)
-        }
-    }
-}
-
-@Composable
-private fun Route(name: String, ms: Int?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Dot(if (ms != null) G.mint else G.danger)
-        GapW(6.dp)
-        Text(if (ms != null) "$name ${ms}ms" else name, color = G.text, fontSize = 13.sp)
-    }
-}

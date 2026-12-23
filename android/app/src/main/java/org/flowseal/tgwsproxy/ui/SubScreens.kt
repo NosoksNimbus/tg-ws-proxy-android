@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,8 +51,8 @@ import org.flowseal.tgwsproxy.R
 private fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
-        DetailHeader(title, onBack, Modifier.padding(horizontal = 20.dp))
-        TabColumn(content)
+        DetailHeader(title, onBack)
+        TabColumn(content = content)
     }
 }
 
@@ -297,35 +298,36 @@ fun LogScreen(vm: MainViewModel, onBack: () -> Unit) {
 
 // ================================= WARP states ==============================================
 
+/** WarpStates.dc.html: static list of the seven states as drawn in the concept. */
 @Composable
 fun WarpStatesScreen(onBack: () -> Unit) {
-    // One entry per WarpManager.Status value, same colours as the status card on the WARP tab.
+    BackHandler(onBack = onBack)
     val rows = listOf(
-        Triple(G.textDim, R.string.warp_v_noconfig, R.string.warp_sd_noconfig),   // NO_CONFIG
-        Triple(G.textDim, R.string.warp_v_off, R.string.warp_sd_off),             // OFF
-        Triple(G.amber, R.string.warp_v_wait, R.string.warp_sd_waiting),          // WAITING
-        Triple(G.amber, R.string.warp_v_perm, R.string.warp_sd_perm),             // NEED_PERMISSION
-        Triple(G.amber, R.string.warp_v_connecting, R.string.warp_sd_connecting), // CONNECTING
-        Triple(G.mint, R.string.warp_v_up, R.string.warp_sd_up),                  // UP
-        Triple(G.amber, R.string.warp_v_paused, R.string.warp_sd_paused),         // PAUSED_VPN
-        Triple(G.amber, R.string.warp_v_noapps, R.string.warp_sd_noapps),         // NO_APPS
-        Triple(G.danger, R.string.warp_v_error, R.string.warp_sd_error),          // ERROR
+        Triple(G.textDim, R.string.warp_x_off_t, R.string.warp_x_off_d),
+        Triple(G.amber, R.string.warp_x_wait_t, R.string.warp_x_wait_d),
+        Triple(G.cyan, R.string.warp_x_conn_t, R.string.warp_x_conn_d),
+        Triple(G.mint, R.string.warp_x_up_t, R.string.warp_x_up_d),
+        Triple(G.violet, R.string.warp_x_pause_t, R.string.warp_x_pause_d),
+        Triple(G.danger, R.string.warp_x_err_t, R.string.warp_x_err_d),
+        Triple(G.amber, R.string.warp_x_none_t, R.string.warp_x_none_d),
     )
-    SubPage(stringResource(R.string.warp_states_title), onBack) {
-        GlassCard(Modifier.fillMaxWidth(), padding = 12.dp) {
-            rows.forEach { (color, title, text) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp)) {
-                    Box(Modifier.padding(top = 5.dp).size(12.dp).clip(CircleShape).background(color))
-                    GapW(12.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(title), color = G.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(text), color = G.textDim, fontSize = 13.sp, lineHeight = 18.sp,
-                            modifier = Modifier.padding(top = 2.dp))
+    Column(Modifier.fillMaxSize()) {
+        DetailHeader(stringResource(R.string.warp_states_title), onBack, titleSize = 20f)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                rows.forEach { (color, title, text) ->
+                    GlassCard(Modifier.fillMaxWidth(), 18.dp, PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.padding(top = 5.dp).size(12.dp).clip(CircleShape).background(color))
+                            Column(Modifier.weight(1f)) {
+                                Txt(stringResource(title), 14f, color = color, weight = FontWeight.SemiBold)
+                                Txt(stringResource(text), 12f, Modifier.padding(top = 2.dp), G.textDim, lineHeight = 17f)
+                            }
+                        }
                     }
                 }
             }
+            Hint(stringResource(R.string.warp_x_foot), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp))
         }
-        GapH(12.dp)
-        Hint(stringResource(R.string.warp_states_foot))
     }
 }

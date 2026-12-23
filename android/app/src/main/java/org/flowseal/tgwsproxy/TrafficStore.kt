@@ -43,6 +43,32 @@ object TrafficStore {
         return sum(ctx, "") { days.contains(it.substringBefore('.')) }
     }
 
+    /** One calendar day: [time] is its local midnight, [wifi] / [mobile] are down + up bytes. */
+    data class Day(val time: Long, val wifi: Long, val mobile: Long)
+
+    /** The last [n] days including today, oldest first. */
+    fun days(ctx: Context, n: Int): List<Day> {
+        val per = HashMap<String, LongArray>()
+        for ((k, v) in prefs(ctx).all) {
+            if (v !is Long) continue
+            val a = per.getOrPut(k.substringBefore('.')) { LongArray(2) }
+            when (k.substring(k.indexOf('.') + 1)) {
+                "m.d", "m.u" -> a[1] += v
+                "w.d", "w.u" -> a[0] += v
+            }
+        }
+        val fmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+        val cal = java.util.Calendar.getInstance()
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 12)
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -(n - 1))
+        return (0 until n).map {
+            val a = per[fmt.format(cal.time)]
+            val d = Day(cal.timeInMillis, a?.get(0) ?: 0L, a?.get(1) ?: 0L)
+            cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            d
+        }
+    }
+
     private fun sum(ctx: Context, prefix: String, accept: (String) -> Boolean = { true }): Totals {
         var md = 0L; var mu = 0L; var wd = 0L; var wu = 0L
         for ((k, v) in prefs(ctx).all) {

@@ -2,67 +2,73 @@ package org.flowseal.tgwsproxy.ui
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.text.format.Formatter
-import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.flowseal.tgwsproxy.R
 import org.flowseal.tgwsproxy.WarpManager
 
-
 // ============================ status summary ==============================================
 
-/** Big indicator + one-line verdict + details. Polls tunnel statistics every 2 s while composed. */
+private class StatusScheme(
+    val fill: Color, val border: Color, val circle: Color, val icon: Color, val title: Color, val body: Color,
+)
+
+/**
+ * Warp.dc.html status card: radius 22, padding 14/16; 48dp circle (shield-check 26, stroke 2.2),
+ * title Manrope 800 19/24, sub 13/18; UP adds three tiles (r12, #0B1F19, padding 7/10, label 11, value 14/600).
+ * Polls tunnel statistics every 2 s while composed.
+ */
 @Composable
 fun WarpStatusCard() {
     val ctx = LocalContext.current
@@ -91,24 +97,32 @@ fun WarpStatusCard() {
     val cfg = remember(v, st) { WarpManager.activeConfig(ctx) }
     val noHandshake = st == WarpManager.Status.UP && (stats?.handshakeMs ?: -1L) == 0L
 
-    val color: Color
-    val verdict: String
-    when (st) {
-        WarpManager.Status.UP -> {
-            color = if (noHandshake) G.amber else G.mint
-            verdict = stringResource(if (noHandshake) R.string.warp_v_up_wait else R.string.warp_v_up)
-        }
-        WarpManager.Status.ERROR -> { color = G.danger; verdict = stringResource(R.string.warp_v_error) }
-        WarpManager.Status.WAITING -> { color = G.amber; verdict = stringResource(R.string.warp_v_wait) }
-        WarpManager.Status.CONNECTING -> { color = G.amber; verdict = stringResource(R.string.warp_v_connecting) }
-        WarpManager.Status.NEED_PERMISSION -> { color = G.amber; verdict = stringResource(R.string.warp_v_perm) }
-        WarpManager.Status.PAUSED_VPN -> { color = G.amber; verdict = stringResource(R.string.warp_v_paused) }
-        WarpManager.Status.NO_APPS -> { color = G.amber; verdict = stringResource(R.string.warp_v_noapps) }
-        WarpManager.Status.NO_CONFIG -> { color = G.textDim; verdict = stringResource(R.string.warp_v_noconfig) }
-        WarpManager.Status.OFF -> { color = G.textDim; verdict = stringResource(R.string.warp_v_off) }
+    val ok = StatusScheme(G.okBg, G.okBorder, G.mint, G.knobOn, G.okTitle, G.okBody)
+    val warn = StatusScheme(G.warnBg, G.warnBorder, G.amber, G.warnOn, G.warnTitle, G.warnBody)
+    fun neutral(c: Color) = StatusScheme(G.surface, G.border, c, G.onAccent, G.text, G.textDim)
+    val scheme = when (st) {
+        WarpManager.Status.UP -> ok
+        WarpManager.Status.WAITING, WarpManager.Status.NEED_PERMISSION, WarpManager.Status.NO_APPS -> warn
+        WarpManager.Status.ERROR -> neutral(G.danger)
+        WarpManager.Status.CONNECTING -> neutral(G.cyan)
+        WarpManager.Status.PAUSED_VPN -> neutral(G.violet)
+        WarpManager.Status.NO_CONFIG, WarpManager.Status.OFF -> neutral(G.textDim)
     }
-    val detail: String? = when (st) {
-        WarpManager.Status.UP, WarpManager.Status.CONNECTING -> null
+    val verdict = stringResource(when (st) {
+        WarpManager.Status.UP -> if (noHandshake) R.string.warp_v_up_wait else R.string.warp_v_up
+        WarpManager.Status.ERROR -> R.string.warp_v_error
+        WarpManager.Status.WAITING -> R.string.warp_v_wait
+        WarpManager.Status.CONNECTING -> R.string.warp_v_connecting
+        WarpManager.Status.NEED_PERMISSION -> R.string.warp_v_perm
+        WarpManager.Status.PAUSED_VPN -> R.string.warp_v_paused
+        WarpManager.Status.NO_APPS -> R.string.warp_v_noapps
+        WarpManager.Status.NO_CONFIG -> R.string.warp_v_noconfig
+        WarpManager.Status.OFF -> R.string.warp_v_off
+    })
+    val sub: String = when (st) {
+        WarpManager.Status.UP ->
+            if (cfg == null) "" else "\u00AB${cfg.name}\u00BB" + (cfg.endpoint?.let { " \u00B7 $it" } ?: "")
+        WarpManager.Status.CONNECTING -> stringResource(R.string.warp_st_connecting)
         WarpManager.Status.OFF -> stringResource(R.string.warp_st_off)
         WarpManager.Status.NO_CONFIG -> stringResource(R.string.warp_st_noconfig)
         WarpManager.Status.NO_APPS -> stringResource(R.string.warp_st_noapps)
@@ -118,55 +132,46 @@ fun WarpStatusCard() {
         WarpManager.Status.ERROR -> stringResource(R.string.warp_st_error, WarpManager.lastError ?: "")
     }
 
-    GlassCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).background(color.copy(alpha = 0.25f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(color))
+    GlassCard(
+        Modifier.fillMaxWidth(), 22.dp, PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        fill = scheme.fill, borderColor = scheme.border,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(scheme.circle), contentAlignment = Alignment.Center) {
+                Icon(
+                    painterResource(if (st == WarpManager.Status.UP) R.drawable.ic_shield_check else R.drawable.ic_shield_22),
+                    null, tint = scheme.icon, modifier = Modifier.size(26.dp))
             }
-            GapW(14.dp)
-            Text(verdict, color = G.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
-        if (detail != null) Hint(detail, Modifier.padding(top = 10.dp))
-        if (st == WarpManager.Status.ERROR) Hint(stringResource(R.string.warp_err_hint), Modifier.padding(top = 4.dp))
-        WarpManager.failoverNote?.let {
-            Hint(stringResource(R.string.warp_failover, it), Modifier.padding(top = 4.dp))
-        }
-        if (cfg != null && st != WarpManager.Status.OFF && st != WarpManager.Status.NO_CONFIG) {
-            GapH(10.dp)
-            Text(stringResource(R.string.warp_lbl_config, cfg.name), color = G.textDim, fontSize = 13.sp)
-            cfg.endpoint?.let {
-                Text(stringResource(R.string.warp_lbl_server, it), color = G.textDim, fontSize = 13.sp)
+            Column(Modifier.weight(1f)) {
+                Heading(verdict, 19f, color = scheme.title, weight = FontWeight.ExtraBold, lineHeight = 24f)
+                if (sub.isNotEmpty()) Txt(sub, 13f, color = scheme.body, lineHeight = 18f)
             }
         }
         val s = stats
-        if (st == WarpManager.Status.UP && s != null) {
-            val hs = if (s.handshakeMs > 0L) {
-                stringResource(R.string.warp_lbl_handshake, ageText(ctx, now - s.handshakeMs))
-            } else {
-                stringResource(R.string.warp_lbl_handshake_none)
+        if (st == WarpManager.Status.UP) {
+            val hs = if (s != null && s.handshakeMs > 0L) {
+                stringResource(R.string.warp_ago, ageText(ctx, now - s.handshakeMs))
+            } else "\u2014"
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(stringResource(R.string.warp_tile_hs), hs, Modifier.weight(1f))
+                StatTile(stringResource(R.string.warp_tile_rx), if (s != null) fmtBytes(ctx, s.rx) else "\u2014", Modifier.weight(1f))
+                StatTile(stringResource(R.string.warp_tile_tx), if (s != null) fmtBytes(ctx, s.tx) else "\u2014", Modifier.weight(1f))
             }
-            Text(hs, color = G.textDim, fontSize = 13.sp)
-            Text(
-                stringResource(
-                    R.string.warp_lbl_traffic,
-                    Formatter.formatShortFileSize(ctx, s.tx), Formatter.formatShortFileSize(ctx, s.rx)),
-                color = G.textDim, fontSize = 13.sp)
         }
         if (st == WarpManager.Status.NEED_PERMISSION) {
-            GapH(12.dp)
-            GlassButton(
+            WarnButton(
                 stringResource(R.string.warp_grant),
                 { WarpManager.vpnPermissionIntent(ctx)?.let { consent.launch(it) } },
-                Modifier.fillMaxWidth(), primary = true,
-            )
+                Modifier.padding(top = 12.dp))
         }
-        if (st == WarpManager.Status.UP || st == WarpManager.Status.ERROR || st == WarpManager.Status.CONNECTING) {
-            GapH(12.dp)
-            GlassButton(stringResource(R.string.warp_restart), { WarpManager.restart(ctx) }, Modifier.fillMaxWidth())
-        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(G.okDeep).padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Txt(label, 11f, color = G.okBody)
+        Txt(value, 14f, color = G.okValue, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -181,6 +186,12 @@ private fun ageText(ctx: Context, ms: Long): String {
 
 // ============================ configs ======================================================
 
+/**
+ * Configs card: padding 12/16/4/16; header "Конфиги" + "Добавить" (h36, r12, #162036, #6CC0FF 13/600);
+ * rows padding 10/0 with a 24dp radio (border 2, radius 10) and title 14/600 + 12px state.
+ * Tap = make active; long press = rename / delete (no visible control in the concept).
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WarpConfigsCard() {
     val ctx = LocalContext.current
@@ -203,59 +214,54 @@ fun WarpConfigsCard() {
         }
     }
 
-    GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle(stringResource(R.string.warp_cfgs_title))
+    GlassCard(Modifier.fillMaxWidth(), 20.dp, PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Heading(stringResource(R.string.warp_cfgs_title), 15f)
+            Box(
+                Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(G.raised)
+                    .clickable { picker.launch(arrayOf("*/*")) }.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Txt(stringResource(R.string.warp_cfg_add_short), 13f, color = G.chipText, weight = FontWeight.SemiBold) }
+        }
         if (list.isEmpty()) {
-            Hint(stringResource(R.string.warp_st_noconfig))
-        } else {
-            for (c in list) {
-                val active = c.id == activeId
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .clickable { WarpManager.setActive(ctx, c.id) }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Dot(if (active) G.mint else G.tint.copy(alpha = 0.3f))
-                    GapW(12.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            c.name, color = G.text, fontSize = 15.5.sp, maxLines = 1,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
-                        val sub = listOfNotNull(
-                            if (active) stringResource(R.string.warp_cfg_active) else null, c.endpoint,
-                        ).joinToString(" · ")
-                        if (sub.isNotEmpty()) Hint(sub)
-                    }
-                    Box {
+            Hint(stringResource(R.string.warp_st_noconfig), Modifier.padding(vertical = 10.dp))
+        }
+        list.forEachIndexed { i, c ->
+            val active = c.id == activeId
+            Box {
+                ListRow(
+                    c.name,
+                    subtitle = stringResource(if (active) R.string.warp_cfg_state_active else R.string.warp_cfg_state_spare),
+                    subtitleColor = if (active) G.okText else G.textDim,
+                    divider = i != list.lastIndex, minHeight = 0.dp, verticalPadding = 10.dp,
+                    modifier = Modifier.combinedClickable(
+                        onClick = { WarpManager.setActive(ctx, c.id) }, onLongClick = { menuFor = c.id }),
+                    leading = {
                         Box(
-                            Modifier.clip(CircleShape).clickable { menuFor = c.id }.padding(horizontal = 14.dp, vertical = 6.dp),
+                            Modifier.size(24.dp).border(
+                                2.dp, if (active) G.mint else G.radioOff, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("\u22EE", color = G.textDim, fontSize = 20.sp)
+                            if (active) Box(Modifier.size(10.dp).clip(CircleShape).background(G.mint))
                         }
-                        DropdownMenu(expanded = menuFor == c.id, onDismissRequest = { menuFor = null }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.warp_cfg_rename)) },
-                                onClick = { menuFor = null; renaming = c },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.warp_cfg_delete)) },
-                                onClick = { menuFor = null; WarpManager.deleteConfig(ctx, c.id) },
-                            )
-                        }
-                    }
+                    },
+                    trailing = null,
+                )
+                DropdownMenu(expanded = menuFor == c.id, onDismissRequest = { menuFor = null }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.warp_cfg_rename)) },
+                        onClick = { menuFor = null; renaming = c },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.warp_cfg_delete)) },
+                        onClick = { menuFor = null; WarpManager.deleteConfig(ctx, c.id) },
+                    )
                 }
             }
-            Hint(stringResource(R.string.warp_cfgs_hint), Modifier.padding(top = 4.dp))
         }
-        GapH(12.dp)
-        GlassButton(
-            stringResource(R.string.warp_cfg_add),
-            { picker.launch(arrayOf("*/*")) },
-            Modifier.fillMaxWidth(), primary = list.isEmpty(),
-        )
-        pasteError?.let { Hint(stringResource(R.string.warp_bad_config, it), Modifier.padding(top = 8.dp)) }
-        WarpManager.lastNote?.let { Hint(stringResource(R.string.warp_note, it), Modifier.padding(top = 4.dp)) }
+        pasteError?.let { Hint(stringResource(R.string.warp_bad_config, it), Modifier.padding(vertical = 8.dp)) }
+        WarpManager.lastNote?.let { Hint(stringResource(R.string.warp_note, it), Modifier.padding(bottom = 8.dp)) }
     }
 
     renaming?.let { target ->
@@ -299,8 +305,6 @@ private fun fileName(ctx: Context, uri: Uri): String? = try {
 
 private class AppEntry(val pkg: String, val label: String)
 
-private val iconCache = LruCache<String, ImageBitmap>(150)
-
 private fun loadApps(ctx: Context): List<AppEntry> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -310,144 +314,175 @@ private fun loadApps(ctx: Context): List<AppEntry> {
         .sortedBy { it.label.lowercase() }
 }
 
-/** App icon downsized to 96 px, cached per package; call off the main thread. */
-private fun loadIcon(ctx: Context, pkg: String): ImageBitmap? {
-    iconCache.get(pkg)?.let { return it }
-    return try {
-        val d = ctx.packageManager.getApplicationIcon(pkg)
-        val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, 96, 96)
-        d.draw(Canvas(bmp))
-        val img = bmp.asImageBitmap()
-        iconCache.put(pkg, img)
-        img
-    } catch (_: Exception) {
-        null
-    }
+
+/** Avatar palette from WarpApps.dc.html: fill / letter colour pairs. */
+private val AvatarColors = listOf(
+    Color(0xFF3AA6FF) to Color(0xFF06101F), Color(0xFFA78BFA) to Color(0xFF12082B),
+    Color(0xFFF87171) to Color(0xFF2A0A0A), Color(0xFF34D399) to Color(0xFF06241A),
+    Color(0xFFF5B84A) to Color(0xFF2A1D04), Color(0xFF6CC0FF) to Color(0xFF06101F),
+    Color(0xFFC4B5FD) to Color(0xFF1B1236),
+)
+
+private fun avatarColors(pkg: String) = AvatarColors[(pkg.hashCode() and 0x7fffffff) % AvatarColors.size]
+
+private fun appLabel(ctx: Context, pkg: String): String = try {
+    ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+} catch (_: Exception) {
+    pkg
 }
 
+/** Warp.dc.html apps card: padding 12/16; header title + count; avatar stack (46dp incl. 3dp border, overlap 10) + "Выбрать". */
 @Composable
-fun WarpAppsCard() {
+fun WarpAppsCard(onOpenApps: () -> Unit) {
     val ctx = LocalContext.current
     val v = WarpManager.cfgVersion
-    val count = remember(v) { WarpManager.effectivePackages(ctx).size }
-    var picking by remember { mutableStateOf(false) }
+    val pkgs = remember(v) { WarpManager.effectivePackages(ctx) }
+    val shown = remember(pkgs) { pkgs.filter { it != ctx.packageName }.take(3).map { it to appLabel(ctx, it) } }
 
-    GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle(stringResource(R.string.warp_apps_title))
-        Text(stringResource(R.string.warp_apps_count, count), color = G.text, fontSize = 15.5.sp)
-        Hint(stringResource(R.string.warp_apps_hint), Modifier.padding(top = 2.dp))
-        GapH(12.dp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassButton(
-                stringResource(R.string.warp_preset_tg),
-                { WarpManager.applyPreset(ctx, youtube = false) }, Modifier.weight(1f))
-            GlassButton(
-                stringResource(R.string.warp_preset_yt),
-                { WarpManager.applyPreset(ctx, youtube = true) }, Modifier.weight(1f))
+    GlassCard(Modifier.fillMaxWidth(), 20.dp, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Heading(stringResource(R.string.warp_apps_title), 15f)
+            Txt(pkgs.size.toString(), 13f, color = G.textDim, weight = FontWeight.SemiBold)
         }
-        GapH(10.dp)
-        GlassButton(
-            stringResource(R.string.warp_apps_choose), { picking = true },
-            Modifier.fillMaxWidth(), primary = count == 0)
-    }
-
-    if (picking) {
-        AppPickerDialog(
-            initial = WarpManager.selectedApps(ctx),
-            onDone = { WarpManager.setSelectedApps(ctx, it); picking = false },
-            onDismiss = { picking = false },
-        )
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+                shown.forEach { (pkg, label) ->
+                    val (bg, fg) = avatarColors(pkg)
+                    Box(
+                        Modifier.size(46.dp).clip(RoundedCornerShape(20.dp)).background(bg)
+                            .border(3.dp, G.surface, RoundedCornerShape(20.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Txt(label.take(1).uppercase(), 15f, color = fg, weight = FontWeight.Bold) }
+                }
+            }
+            OutlineButton(stringResource(R.string.warp_apps_pick), onOpenApps, height = 44.dp, textSize = 14f, hPad = 17.dp)
+        }
     }
 }
 
+/** WarpApps.dc.html as a full screen: search, Telegram / YouTube / reset chips, app list, "Готово". */
 @Composable
-private fun AppPickerDialog(initial: Set<String>, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit) {
+fun WarpAppsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
+    BackHandler(onBack = onBack)
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var query by remember { mutableStateOf("") }
-    var sel by remember { mutableStateOf(initial) }
+    var sel by remember { mutableStateOf(WarpManager.selectedApps(ctx)) }
     LaunchedEffect(Unit) { apps = withContext(Dispatchers.IO) { loadApps(ctx) } }
 
+    fun present(group: List<String>) = group.filter { p -> apps?.any { it.pkg == p } == true }
+    fun groupOn(group: List<String>): Boolean = present(group).let { it.isNotEmpty() && sel.containsAll(it) }
     fun toggleGroup(group: List<String>) {
-        val present = group.filter { p -> apps?.any { it.pkg == p } == true }
-        if (present.isEmpty()) return
-        sel = if (sel.containsAll(present)) sel - present.toSet() else sel + present
+        val p = present(group)
+        if (p.isEmpty()) return
+        sel = if (sel.containsAll(p)) sel - p.toSet() else sel + p
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val shape = RoundedCornerShape(20.dp)
-        Column(
-            Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)
-                .clip(shape).background(G.surface).border(1.dp, G.border, shape)
-                .padding(16.dp),
-        ) {
-            SectionTitle(stringResource(R.string.warp_apps_title))
-            GlassField(query, { query = it }, stringResource(R.string.warp_apps_search))
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassButton(
-                    stringResource(R.string.warp_preset_tg),
-                    { toggleGroup(WarpManager.telegramPackages()) }, Modifier.weight(1f))
-                GlassButton(
-                    stringResource(R.string.warp_preset_yt),
-                    { toggleGroup(WarpManager.youtubePackages()) }, Modifier.weight(1f))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            DetailHeader(stringResource(R.string.warp_apps_title), onBack, titleSize = 20f, trailing = {
+                Txt(stringResource(R.string.warp_apps_selected, sel.size), 13f, color = G.chipText, weight = FontWeight.SemiBold)
+            })
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+                val field = RoundedCornerShape(14.dp)
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).clip(field).background(G.surface).border(1.dp, G.border, field)
+                        .padding(horizontal = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_search), null, tint = G.textDim, modifier = Modifier.size(18.dp))
+                    BasicTextField(
+                        query, { query = it }, Modifier.weight(1f), singleLine = true,
+                        textStyle = TextStyle(color = G.text, fontSize = 14.sp, fontFamily = InterFamily),
+                        cursorBrush = SolidColor(G.cyan),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                // Browser default placeholder colour (the concept does not set one).
+                                if (query.isEmpty()) Text(
+                                    stringResource(R.string.warp_apps_search_ph), color = Color(0xFF757575),
+                                    fontSize = 14.sp, fontFamily = InterFamily)
+                                inner()
+                            }
+                        },
+                    )
+                }
+                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PresetChip(stringResource(R.string.warp_preset_tg), groupOn(WarpManager.telegramPackages())) {
+                        toggleGroup(WarpManager.telegramPackages())
+                    }
+                    PresetChip(stringResource(R.string.warp_preset_yt), groupOn(WarpManager.youtubePackages())) {
+                        toggleGroup(WarpManager.youtubePackages())
+                    }
+                    PresetChip(stringResource(R.string.warp_preset_reset), false) { sel = emptySet() }
+                }
             }
             val all = apps
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (all == null) {
-                    Hint(stringResource(R.string.warp_apps_loading), Modifier.padding(8.dp))
-                } else {
-                    val q = query.trim()
-                    val shown = if (q.isEmpty()) all else all.filter {
-                        it.label.contains(q, ignoreCase = true) || it.pkg.contains(q, ignoreCase = true)
-                    }
-                    LazyColumn(Modifier.fillMaxWidth()) {
-                        items(shown, key = { it.pkg }) { app ->
+            if (all == null) {
+                Hint(stringResource(R.string.warp_apps_loading), Modifier.padding(start = 20.dp, top = 12.dp))
+            } else {
+                val q = query.trim()
+                val list = if (q.isEmpty()) all else all.filter {
+                    it.label.contains(q, ignoreCase = true) || it.pkg.contains(q, ignoreCase = true)
+                }
+                val shape = RoundedCornerShape(20.dp)
+                Box(
+                    Modifier.weight(1f, fill = false).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 84.dp)
+                        .clip(shape).background(G.surface).border(1.dp, G.border, shape).padding(1.dp),
+                ) {
+                    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                        itemsIndexed(list, key = { _, a -> a.pkg }) { i, app ->
                             val checked = app.pkg in sel
-                            val icon by produceState<ImageBitmap?>(null, app.pkg) {
-                                value = withContext(Dispatchers.IO) { loadIcon(ctx, app.pkg) }
-                            }
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clickable { sel = if (checked) sel - app.pkg else sel + app.pkg }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val ic = icon
-                                if (ic != null) {
-                                    Image(bitmap = ic, contentDescription = null, modifier = Modifier.size(36.dp))
-                                } else {
-                                    Box(Modifier.size(36.dp))
-                                }
-                                GapW(12.dp)
-                                Column(Modifier.weight(1f)) {
-                                    Text(app.label, color = G.text, fontSize = 15.sp, maxLines = 1)
-                                    Hint(app.pkg)
-                                }
-                                Checkbox(
-                                    checked = checked, onCheckedChange = null,
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = G.cyan,
-                                        uncheckedColor = G.tint.copy(alpha = 0.5f),
-                                        checkmarkColor = G.onAccent,
-                                    ),
-                                )
-                            }
+                            val (bg, fg) = avatarColors(app.pkg)
+                            ListRow(
+                                app.label, subtitle = app.pkg, subtitleSize = 11f, divider = i != list.lastIndex,
+                                minHeight = 60.dp,
+                                onClick = { sel = if (checked) sel - app.pkg else sel + app.pkg },
+                                leading = {
+                                    Box(Modifier.size(36.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+                                        Txt(app.label.take(1).uppercase(), 15f, color = fg, weight = FontWeight.Bold)
+                                    }
+                                },
+                                trailing = {
+                                    val box = RoundedCornerShape(7.dp)
+                                    if (checked) {
+                                        Box(Modifier.size(24.dp).clip(box).background(G.cyan), contentAlignment = Alignment.Center) {
+                                            Icon(painterResource(R.drawable.ic_check_34), null, tint = G.onAccent,
+                                                modifier = Modifier.size(14.dp))
+                                        }
+                                    } else {
+                                        Box(Modifier.size(24.dp).border(2.dp, G.radioOff, box))
+                                    }
+                                })
                         }
                     }
                 }
             }
-            GapH(8.dp)
-            GlassButton(
-                stringResource(R.string.warp_apps_done), { onDone(sel) },
-                Modifier.fillMaxWidth(), primary = true)
         }
+        PrimaryButton(
+            stringResource(R.string.warp_apps_done),
+            { WarpManager.setSelectedApps(ctx, sel); onBack() },
+            Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = 20.dp).fillMaxWidth())
     }
+}
+
+/** 40dp chip, radius 12, text 13/600. On: #1B2A47 / #6CC0FF (padding 14); off: 1dp border, dim (padding 14 + 1). */
+@Composable
+private fun PresetChip(text: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.height(40.dp).clip(shape)
+            .then(if (on) Modifier.background(G.chipBg) else Modifier.border(1.dp, G.border, shape))
+            .clickable(onClick = onClick).padding(horizontal = if (on) 14.dp else 15.dp),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, 13f, color = if (on) G.chipText else G.textDim, weight = FontWeight.SemiBold) }
 }
 
 // ============================ switches =====================================================
 
-/** Automatic WARP on mobile data / on Wi-Fi. Applies immediately, no "Save" needed. */
+/** Automatic WARP on mobile data / on Wi-Fi. Applies immediately. Card padding 4/16, rows min 56. */
 @Composable
 fun WarpSwitchesCard() {
     val ctx = LocalContext.current
@@ -458,8 +493,7 @@ fun WarpSwitchesCard() {
         WarpManager.refresh(ctx)
     }
 
-    GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle(stringResource(R.string.sec_warp))
+    ListCard(Modifier.fillMaxWidth()) {
         GlassSwitchRow(
             stringResource(R.string.warp_auto), enabled,
             { v ->
@@ -467,7 +501,7 @@ fun WarpSwitchesCard() {
                 WarpManager.setEnabled(ctx, v)
                 if (v) WarpManager.vpnPermissionIntent(ctx)?.let { consent.launch(it) }
             },
-            stringResource(R.string.warp_auto_hint),
+            stringResource(R.string.warp_auto_hint), divider = true,
         )
         GlassSwitchRow(
             stringResource(R.string.warp_wifi), wifi,

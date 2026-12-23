@@ -108,6 +108,16 @@ class Palette(
     /** White card that holds the QR code (#F4F8FF). */
     val qrCard: Color,
     val dark: Boolean = true,
+    /** Green status card: border (#1D5A44), title (#A7F3D0), body (#8FD0B5), inner tile (#0B1F19), tile value (#D1FAE5). */
+    val okBorder: Color = Color(0xFF1D5A44), val okTitle: Color = Color(0xFFA7F3D0), val okBody: Color = Color(0xFF8FD0B5),
+    val okDeep: Color = Color(0xFF0B1F19), val okValue: Color = Color(0xFFD1FAE5),
+    /** Blue info card: fill (#101E36) and border (#2A5A94); its title is mono, its body neutralText. */
+    val infoBg: Color = Color(0xFF101E36), val infoBorder: Color = Color(0xFF2A5A94),
+    /** Network badges: mobile (#1E1636 / #C4B5FD), Wi-Fi (#10243F / #9AD2FF). */
+    val mobBg: Color = Color(0xFF1E1636), val mobFg: Color = Color(0xFFC4B5FD),
+    val wifiBg: Color = Color(0xFF10243F), val wifiFg: Color = Color(0xFF9AD2FF),
+    /** Failed-route icon tile (#3A1A1E) and unchecked checkbox / radio border (#4A5A7A). */
+    val redBg: Color = Color(0xFF3A1A1E), val radioOff: Color = Color(0xFF4A5A7A),
 )
 
 // Design palette: every value below is a hex literal taken from the concept artboards.
@@ -134,7 +144,11 @@ private val gtaPalette = Palette(
     warnBg = Color(0xFF33200F), warnText = Color(0xFFFFC27A), warnBorder = Color(0xFF5E3B17),
     warnTitle = Color(0xFFFFD39E), warnBody = Color(0xFFE9C9A0), warnOn = Color(0xFF2A1604),
     dangerText = Color(0xFFFFA8A8), neutralText = Color(0xFFD0C0E8), scrim = Color(0xFF0C0618),
-    mono = Color(0xFFFF9FCF), qrCard = Color(0xFFFFF6FB))
+    mono = Color(0xFFFF9FCF), qrCard = Color(0xFFFFF6FB),
+    okBorder = Color(0xFF1F5A60), okTitle = Color(0xFFB6F7F8), okBody = Color(0xFF7CC7CB), okDeep = Color(0xFF0A2328), okValue = Color(0xFFD6FBFC),
+    infoBg = Color(0xFF2B1238), infoBorder = Color(0xFF7A3A8E),
+    mobBg = Color(0xFF2E1650), mobFg = Color(0xFFD2BFFF), wifiBg = Color(0xFF3A1A4F), wifiFg = Color(0xFFFF9FCF),
+    redBg = Color(0xFF3F1A2A), radioOff = Color(0xFF6A558F))
 
 private val amoledPalette = Palette(
     bg = Color(0xFF000000), surface = Color(0xFF0B0F18), border = Color(0xFF1F2A40), raised = Color(0xFF111826),
@@ -146,7 +160,9 @@ private val amoledPalette = Palette(
     warnBg = Color(0xFF241B0B), warnText = Color(0xFFF5C86B), warnBorder = Color(0xFF4A3813),
     warnTitle = Color(0xFFFBD38D), warnBody = Color(0xFFE5C98E), warnOn = Color(0xFF2A1D04),
     dangerText = Color(0xFFFCA5A5), neutralText = Color(0xFFB7C6DD), scrim = Color(0xFF000000),
-    mono = Color(0xFF9AD2FF), qrCard = Color(0xFFF4F8FF))
+    mono = Color(0xFF9AD2FF), qrCard = Color(0xFFF4F8FF),
+    okDeep = Color(0xFF071813), infoBg = Color(0xFF0A1626), infoBorder = Color(0xFF1F4770), mobBg = Color(0xFF1A1230),
+    wifiBg = Color(0xFF0C1E36), redBg = Color(0xFF2E1418), radioOff = Color(0xFF3F4D69))
 
 private val lightPalette = Palette(
     bg = Color(0xFFF3F6FB), surface = Color(0xFFFFFFFF), border = Color(0xFFD5DEEC), raised = Color(0xFFEAF0F8),
@@ -158,7 +174,11 @@ private val lightPalette = Palette(
     warnBg = Color(0xFFFDF1D8), warnText = Color(0xFF8A5A0B), warnBorder = Color(0xFFEBCB8B),
     warnTitle = Color(0xFF7A4E08), warnBody = Color(0xFF8A5F14), warnOn = Color(0xFFFFFFFF),
     dangerText = Color(0xFFDC2626), neutralText = Color(0xFF4B5B75), scrim = Color(0xFFD9E1EE),
-    mono = Color(0xFF1366B5), qrCard = Color(0xFFFFFFFF), dark = false)
+    mono = Color(0xFF1366B5), qrCard = Color(0xFFFFFFFF), dark = false,
+    okBorder = Color(0xFF9BDDBF), okTitle = Color(0xFF0B7A55), okBody = Color(0xFF1C8A63), okDeep = Color(0xFFC9EEDC), okValue = Color(0xFF0B5E42),
+    infoBg = Color(0xFFE4F0FC), infoBorder = Color(0xFF9CC3EA),
+    mobBg = Color(0xFFEDE7FB), mobFg = Color(0xFF5B3FC0), wifiBg = Color(0xFFDCEBFB), wifiFg = Color(0xFF1366B5),
+    redBg = Color(0xFFFBE3E3), radioOff = Color(0xFF9AA9C2))
 
 object Themes {
     var current by mutableStateOf(AppTheme.GLASS)
@@ -212,6 +232,19 @@ object G {
     val scrim get() = Themes.palette.scrim
     val mono get() = Themes.palette.mono
     val qrCard get() = Themes.palette.qrCard
+    val okBorder get() = Themes.palette.okBorder
+    val okTitle get() = Themes.palette.okTitle
+    val okBody get() = Themes.palette.okBody
+    val okDeep get() = Themes.palette.okDeep
+    val okValue get() = Themes.palette.okValue
+    val infoBg get() = Themes.palette.infoBg
+    val infoBorder get() = Themes.palette.infoBorder
+    val mobBg get() = Themes.palette.mobBg
+    val mobFg get() = Themes.palette.mobFg
+    val wifiBg get() = Themes.palette.wifiBg
+    val wifiFg get() = Themes.palette.wifiFg
+    val redBg get() = Themes.palette.redBg
+    val radioOff get() = Themes.palette.radioOff
 }
 
 /** Flat app background. */
@@ -282,7 +315,8 @@ fun GlassCard(
 ) {
     val shape = RoundedCornerShape(corner)
     Column(
-        modifier.clip(shape).background(fill).border(1.dp, borderColor, shape).padding(padding),
+        // CSS cards are content-box: the 1px border sits outside the padding, so inset by 1dp more.
+        modifier.clip(shape).background(fill).border(1.dp, borderColor, shape).padding(1.dp).padding(padding),
         content = content,
     )
 }
@@ -405,6 +439,84 @@ fun WarnCard(title: String, body: String, buttonText: String, onClick: () -> Uni
     }
 }
 
+/** Accent button (Network "Открыть" 44/14/16, Check "Открыть WARP" 48/14, Done 52/16): text #06101F Inter 600. */
+@Composable
+fun AccentButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    height: Dp = 48.dp, radius: Dp = 14.dp, textSize: Float = 15f, horizontalPadding: Dp = 0.dp,
+) {
+    Box(
+        modifier.height(height).clip(RoundedCornerShape(radius)).background(G.cyan).clickable(onClick = onClick)
+            .padding(horizontal = horizontalPadding),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, textSize, color = G.onAccent, weight = FontWeight.SemiBold, align = TextAlign.Center) }
+}
+
+enum class NoticeTone { WARN, OK, NEUTRAL }
+
+/**
+ * Notice card (Network summary, Check verdict): radius 20, padding 14/16, gap 12, 40dp round icon
+ * (WARN: fill #F5B84A, icon #2A1D04 stroke 2.4; OK: fill #34D399, icon #06241A). Title Manrope 700
+ * 16/22, body 13/19 (margin-top 2). WARN card #2E2410 / #5A4417 / #FBD38D / #E5C98E;
+ * OK card #0F2A22 / #1D5A44 / #A7F3D0 / #8FD0B5. NEUTRAL is not in the concept (surface card).
+ */
+@Composable
+fun NoticeCard(title: String, body: String?, tone: NoticeTone, modifier: Modifier = Modifier) {
+    val fill = when (tone) { NoticeTone.WARN -> G.warnBg; NoticeTone.OK -> G.okBg; NoticeTone.NEUTRAL -> G.surface }
+    val line = when (tone) { NoticeTone.WARN -> G.warnBorder; NoticeTone.OK -> G.okBorder; NoticeTone.NEUTRAL -> G.border }
+    val circle = when (tone) { NoticeTone.WARN -> G.amber; NoticeTone.OK -> G.mint; NoticeTone.NEUTRAL -> G.track }
+    val iconTint = when (tone) { NoticeTone.WARN -> G.warnOn; NoticeTone.OK -> G.knobOn; NoticeTone.NEUTRAL -> G.neutralText }
+    val icon = when (tone) {
+        NoticeTone.WARN -> R.drawable.ic_warning; NoticeTone.OK -> R.drawable.ic_check_24; NoticeTone.NEUTRAL -> R.drawable.ic_pulse
+    }
+    val titleColor = when (tone) { NoticeTone.WARN -> G.warnTitle; NoticeTone.OK -> G.okTitle; NoticeTone.NEUTRAL -> G.text }
+    val bodyColor = when (tone) { NoticeTone.WARN -> G.warnBody; NoticeTone.OK -> G.okBody; NoticeTone.NEUTRAL -> G.textDim }
+    GlassCard(modifier, 20.dp, fill = fill, borderColor = line) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(circle), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, tint = iconTint, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Heading(title, 16f, color = titleColor, lineHeight = 22f)
+                if (body != null) Txt(body, 13f, Modifier.padding(top = 2.dp), bodyColor, lineHeight = 19f)
+            }
+        }
+    }
+}
+
+/**
+ * Bordered button on a filled surface (Check "Проверить снова" 40/13, Warp "Выбрать" 44/14): radius 14,
+ * 1dp border, border-box height, text 600. [hPad] = CSS horizontal padding + 1 (border).
+ */
+@Composable
+fun OutlineButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    height: Dp = 44.dp, textSize: Float = 14f, hPad: Dp = 17.dp, fill: Color = G.raised, enabled: Boolean = true,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier.alpha(if (enabled) 1f else 0.45f).height(height).clip(shape).background(fill)
+            .border(1.dp, G.border, shape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = hPad),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, textSize, color = G.text, weight = FontWeight.SemiBold, maxLines = 1) }
+}
+
+/** Blue info card (WARP suggestion): radius 20, fill #101E36, border #2A5A94, padding 14/16. */
+@Composable
+fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    GlassCard(modifier, 20.dp, fill = G.infoBg, borderColor = G.infoBorder, content = content)
+
+/** Small tag (network badge): radius [radius], padding [v]/[h], Inter [size]px / 600. */
+@Composable
+fun TagBadge(
+    text: String, bg: Color, fg: Color, modifier: Modifier = Modifier,
+    size: Float = 12f, h: Dp = 10.dp, v: Dp = 4.dp, radius: Dp = 10.dp,
+) {
+    Box(modifier.clip(RoundedCornerShape(radius)).background(bg).padding(horizontal = h, vertical = v)) {
+        Txt(text, size, color = fg, weight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
 /**
  * Square icon button with a border. 44dp: radius 14, fill surface, icon 20 (header menu button).
  * Larger (52dp): radius 16, fill raised, icon 22 (QR / copy).
@@ -465,8 +577,10 @@ fun ChevronIcon(modifier: Modifier = Modifier, tint: Color = G.textDim) {
 
 /**
  * Row inside a [ListCard]: min-height [minHeight] (56 with subtitle, 52 without), gap 12,
- * title Inter 14px / 600, subtitle Inter 12px dim, optional 1dp bottom divider (#1E2A44),
- * [trailing] at the end (toggle, mono value, chevron...).
+ * title Inter 14px / 600, subtitle Inter [subtitleSize]px (12 default) dim, optional 1dp bottom
+ * divider (#1E2A44) that sits OUTSIDE the min-height (CSS content-box + border-bottom),
+ * [leading] before the text (icon tile, avatar), [trailing] at the end (toggle, value, chevron...).
+ * [verticalPadding] is the CSS padding of rows that have no min-height (e.g. `padding:10px 0`).
  */
 @Composable
 fun ListRow(
@@ -476,22 +590,30 @@ fun ListRow(
     divider: Boolean = true,
     minHeight: Dp = if (subtitle != null) 56.dp else 52.dp,
     onClick: (() -> Unit)? = null,
+    subtitleSize: Float = 12f,
+    subtitleColor: Color = G.textDim,
+    verticalPadding: Dp = 0.dp,
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val line = G.divider
     Row(
-        modifier.fillMaxWidth().heightIn(min = minHeight)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        modifier.fillMaxWidth()
             .then(if (divider) Modifier.drawBehind {
                 val h = 1.dp.toPx()
                 drawRect(line, Offset(0f, size.height - h), Size(size.width, h))
-            } else Modifier),
+            } else Modifier)
+            .then(if (divider) Modifier.padding(bottom = 1.dp) else Modifier)
+            .heightIn(min = minHeight)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (leading != null) leading()
         Column(Modifier.weight(1f)) {
             Txt(title, 14f, weight = FontWeight.SemiBold)
-            if (subtitle != null) Txt(subtitle, 12f, color = G.textDim)
+            if (subtitle != null) Txt(subtitle, subtitleSize, color = subtitleColor)
         }
         if (trailing != null) trailing()
     }
