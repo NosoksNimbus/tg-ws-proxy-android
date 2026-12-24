@@ -59,10 +59,6 @@ object WarpManager {
     var lastNote by mutableStateOf<String?>(null)
         private set
 
-    /** Name of the config we switched to automatically after the previous one failed. */
-    var failoverNote by mutableStateOf<String?>(null)
-        private set
-
     /** Bumped on every change of the stored configs/selection so the UI re-reads them. */
     var cfgVersion by mutableStateOf(0)
         private set
@@ -90,7 +86,6 @@ object WarpManager {
         "app.rvx.android.youtube",
         "com.vanced.android.youtube",
     )
-    val queriedPackages: List<String> get() = TELEGRAM_PACKAGES + YOUTUBE_PACKAGES
 
     private const val NOTIF_WARP = 5
 
@@ -199,15 +194,6 @@ object WarpManager {
         refresh(ctx)
     }
 
-    /** Adds the installed apps of a preset to the selection, or removes them if all are already selected. */
-    fun applyPreset(ctx: Context, youtube: Boolean) {
-        val pm = ctx.packageManager
-        val group = (if (youtube) YOUTUBE_PACKAGES else TELEGRAM_PACKAGES).filter { installed(pm, it) }
-        if (group.isEmpty()) return
-        val cur = selectedApps(ctx)
-        setSelectedApps(ctx, if (cur.containsAll(group)) cur - group.toSet() else cur + group)
-    }
-
     /** Selected packages that are installed right now (this is what goes into IncludedApplications). */
     fun effectivePackages(ctx: Context): List<String> {
         val pm = ctx.packageManager
@@ -291,7 +277,6 @@ object WarpManager {
             storeConfigs(ctx, list, id)
         }
         outageTried.clear()
-        failoverNote = null
         retryCount = 0
         refresh(ctx)
     }
@@ -338,7 +323,6 @@ object WarpManager {
                 addConfig(ctx, t, fileName)
                 if (skipped.isNotEmpty()) lastNote = skipped.joinToString(", ")
                 outageTried.clear()
-                failoverNote = null
                 retryCount = 0
                 refresh(ctx)
                 return null
@@ -817,7 +801,6 @@ object WarpManager {
         val ordered = list.drop(i + 1) + list.take(i)
         val next = ordered.firstOrNull { it.id !in outageTried } ?: return false
         synchronized(cfgLock) { storeConfigs(app, list, next.id) }
-        failoverNote = next.name
         retryCount = 0
         refresh(app)
         return true

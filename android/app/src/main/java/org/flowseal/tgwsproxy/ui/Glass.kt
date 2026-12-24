@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +56,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -101,8 +99,6 @@ class Palette(
     val dangerText: Color,
     /** Text of the neutral "stopped" pill (#B7C6DD). */
     val neutralText: Color,
-    /** Page behind a bottom sheet (#070C16). */
-    val scrim: Color,
     /** Monospace values: port, secret, link (#9AD2FF). */
     val mono: Color,
     val dark: Boolean = true,
@@ -128,7 +124,7 @@ private val darkPalette = Palette(
     track = Color(0xFF1B2740), okBg = Color(0xFF0F2A22), okText = Color(0xFF6EE7B7),
     warnBg = Color(0xFF2E2410), warnText = Color(0xFFF5C86B), warnBorder = Color(0xFF5A4417),
     warnTitle = Color(0xFFFBD38D), warnBody = Color(0xFFE5C98E), warnOn = Color(0xFF2A1D04),
-    dangerText = Color(0xFFFCA5A5), neutralText = Color(0xFFB7C6DD), scrim = Color(0xFF070C16),
+    dangerText = Color(0xFFFCA5A5), neutralText = Color(0xFFB7C6DD),
     mono = Color(0xFF9AD2FF))
 
 // "GTA" keeps its warm accent but lives on the same flat surfaces.
@@ -141,7 +137,7 @@ private val gtaPalette = Palette(
     track = Color(0xFF2A1A47), okBg = Color(0xFF0E2D33), okText = Color(0xFF7CF0F2),
     warnBg = Color(0xFF33200F), warnText = Color(0xFFFFC27A), warnBorder = Color(0xFF5E3B17),
     warnTitle = Color(0xFFFFD39E), warnBody = Color(0xFFE9C9A0), warnOn = Color(0xFF2A1604),
-    dangerText = Color(0xFFFFA8A8), neutralText = Color(0xFFD0C0E8), scrim = Color(0xFF0C0618),
+    dangerText = Color(0xFFFFA8A8), neutralText = Color(0xFFD0C0E8),
     mono = Color(0xFFFF9FCF),
     okBorder = Color(0xFF1F5A60), okTitle = Color(0xFFB6F7F8), okBody = Color(0xFF7CC7CB), okDeep = Color(0xFF0A2328), okValue = Color(0xFFD6FBFC),
     infoBg = Color(0xFF2B1238), infoBorder = Color(0xFF7A3A8E),
@@ -157,7 +153,7 @@ private val amoledPalette = Palette(
     track = Color(0xFF141C2E), okBg = Color(0xFF0A2019), okText = Color(0xFF6EE7B7),
     warnBg = Color(0xFF241B0B), warnText = Color(0xFFF5C86B), warnBorder = Color(0xFF4A3813),
     warnTitle = Color(0xFFFBD38D), warnBody = Color(0xFFE5C98E), warnOn = Color(0xFF2A1D04),
-    dangerText = Color(0xFFFCA5A5), neutralText = Color(0xFFB7C6DD), scrim = Color(0xFF000000),
+    dangerText = Color(0xFFFCA5A5), neutralText = Color(0xFFB7C6DD),
     mono = Color(0xFF9AD2FF),
     okDeep = Color(0xFF071813), infoBg = Color(0xFF0A1626), infoBorder = Color(0xFF1F4770), mobBg = Color(0xFF1A1230),
     wifiBg = Color(0xFF0C1E36), redBg = Color(0xFF2E1418), radioOff = Color(0xFF3F4D69))
@@ -171,7 +167,7 @@ private val lightPalette = Palette(
     track = Color(0xFFDCE5F2), okBg = Color(0xFFDDF5EA), okText = Color(0xFF0B7A55),
     warnBg = Color(0xFFFDF1D8), warnText = Color(0xFF8A5A0B), warnBorder = Color(0xFFEBCB8B),
     warnTitle = Color(0xFF7A4E08), warnBody = Color(0xFF8A5F14), warnOn = Color(0xFFFFFFFF),
-    dangerText = Color(0xFFDC2626), neutralText = Color(0xFF4B5B75), scrim = Color(0xFFD9E1EE),
+    dangerText = Color(0xFFDC2626), neutralText = Color(0xFF4B5B75),
     mono = Color(0xFF1366B5), dark = false,
     okBorder = Color(0xFF9BDDBF), okTitle = Color(0xFF0B7A55), okBody = Color(0xFF1C8A63), okDeep = Color(0xFFC9EEDC), okValue = Color(0xFF0B5E42),
     infoBg = Color(0xFFE4F0FC), infoBorder = Color(0xFF9CC3EA),
@@ -203,14 +199,8 @@ object G {
     val mint get() = Themes.palette.green
     val text get() = Themes.palette.text
     val textDim get() = Themes.palette.dim
-    val textFaint get() = Themes.palette.dim.copy(alpha = 0.80f)
-    /** Neutral overlay colour: white on dark themes, ink on the light one. */
-    val tint get() = if (Themes.palette.dark) Color.White else Color(0xFF1B2240)
     val danger get() = Themes.palette.red
     val amber get() = Themes.palette.amber
-    val orange get() = lerp(Themes.palette.amber, Themes.palette.red, 0.45f)
-    val seafoam get() = lerp(Themes.palette.green, Themes.palette.accent, 0.5f)
-    val navFill get() = Themes.palette.surface
     val onAccent get() = Themes.palette.onAccent
     val divider get() = Themes.palette.divider
     val toggleOff get() = Themes.palette.toggleOff
@@ -227,7 +217,6 @@ object G {
     val warnOn get() = Themes.palette.warnOn
     val dangerText get() = Themes.palette.dangerText
     val neutralText get() = Themes.palette.neutralText
-    val scrim get() = Themes.palette.scrim
     val mono get() = Themes.palette.mono
     val okBorder get() = Themes.palette.okBorder
     val okTitle get() = Themes.palette.okTitle
@@ -335,12 +324,6 @@ fun ListCard(
     content: @Composable ColumnScope.() -> Unit,
 ) = GlassCard(modifier, 20.dp, PaddingValues(horizontal = 16.dp, vertical = verticalPadding), content = content)
 
-/** Card title: Manrope 700 15px. */
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, bottom: Dp = 10.dp) {
-    Heading(text, 15f, modifier.padding(bottom = bottom))
-}
-
 /**
  * Tab / page header row: height 56, padding-top 16, horizontal 20 is supplied by the page column.
  * Title Manrope 800 24px; [trailing] is right-aligned (e.g. "Применяются сразу" 12px dim).
@@ -356,9 +339,6 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, trailing: (@Compo
         if (trailing != null) trailing()
     }
 }
-
-@Composable
-fun ScreenTitle(text: String) = ScreenHeader(text)
 
 /** Secondary text: 12px / 17px dim (concept hint lines). */
 @Composable
@@ -390,17 +370,6 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     ) { Txt(text, 14f, color = G.text, weight = FontWeight.SemiBold, align = TextAlign.Center) }
 }
 
-/** Danger text button: height 48, radius 14, transparent, text #FCA5A5 Inter 14px / 600. */
-@Composable
-fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val shape = RoundedCornerShape(14.dp)
-    Box(
-        modifier.alpha(if (enabled) 1f else 0.45f).height(48.dp).clip(shape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Txt(text, 14f, color = G.dangerText, weight = FontWeight.SemiBold, align = TextAlign.Center) }
-}
-
 /** Amber warning-card button: height 44, padding 0 16, radius 14, fill amber, text #2A1D04 14px / 600. */
 @Composable
 fun WarnButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -409,18 +378,6 @@ fun WarnButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
         modifier.height(44.dp).clip(shape).background(G.amber).clickable(onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) { Txt(text, 14f, color = G.warnOn, weight = FontWeight.SemiBold) }
-}
-
-/** Legacy entry point: [primary] = [PrimaryButton], otherwise [SecondaryButton]. */
-@Composable
-fun GlassButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    primary: Boolean = false,
-    enabled: Boolean = true,
-) {
-    if (primary) PrimaryButton(text, onClick, modifier, enabled) else SecondaryButton(text, onClick, modifier, enabled)
 }
 
 /**
@@ -532,18 +489,6 @@ fun IconSquareButton(
     ) {
         Icon(painterResource(icon), description, tint = tint, modifier = Modifier.size(if (small) 20.dp else 22.dp))
     }
-}
-
-/** 44x44 radius-14 icon button without fill or border (sheet close: icon 20, dim). */
-@Composable
-fun IconGhostButton(
-    icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    tint: Color = G.textDim,
-) {
-    Box(
-        modifier.requiredSize(44.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), description, tint = tint, modifier = Modifier.size(20.dp)) }
 }
 
 
@@ -836,15 +781,6 @@ fun StatusPill(text: String, bg: Color, fg: Color, dot: Color, modifier: Modifie
     }
 }
 
-/** Pill tinted with [color] (fill = 14% of it, text = lightened [color]); see [StatusPill] for exact colours. */
-@Composable
-fun GlassChip(text: String, color: Color, modifier: Modifier = Modifier) {
-    val dark = Themes.palette.dark
-    StatusPill(
-        text, color.copy(alpha = 0.14f),
-        if (dark) lerp(color, Color.White, 0.35f) else lerp(color, Color.Black, 0.25f), color, modifier)
-}
-
 /**
  * Small tinted block: radius 12, padding 6/8, text 11px / line-height 15 (concept DC1 / DC2 / DC4 tiles).
  * Line one regular, line two weight 600.
@@ -862,9 +798,6 @@ fun TintTile(line1: String, line2: String, bg: Color, fg: Color, modifier: Modif
 fun Dot(color: Color, modifier: Modifier = Modifier) {
     Box(modifier.size(8.dp).clip(CircleShape).background(color))
 }
-
-@Composable
-fun GapW(w: Dp) = Spacer(Modifier.width(w))
 
 @Composable
 fun GapH(h: Dp) = Spacer(Modifier.height(h))

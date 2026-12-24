@@ -1,12 +1,12 @@
 # Shared components (ui/Glass.kt) - px = dp/sp 1:1
 - `Txt(text, size, modifier, color=G.text, weight, family=Inter, lineHeight=0, letterSpacing=0, align, maxLines)`: CSS-like text. `Heading(text,size,modifier,color,weight=Bold,lineHeight,align)` Manrope. `MonoText(text,modifier,size=14,color=G.mono,lineHeight)`.
 - `GlassCard(modifier, corner=20, padding=PaddingValues(h16,v14), fill, borderColor){}` (+ overload `padding: Dp`). `ListCard(modifier){}` padding 4/16.
-- `SectionTitle(text)` Manrope 700 15. `ScreenHeader(title, trailing)` h56 pt16 Manrope 800 24. `Hint(text, center)` 12/17 dim.
-- `PrimaryButton(text,onClick,modifier,enabled)` h52 r16; `SecondaryButton` h48 r14 border; `DangerButton` h48 transparent #FCA5A5; `WarnButton` h44; `WarnCard(title,body,buttonText,onClick)`; `GlassButton(primary)` legacy wrapper.
-- `IconSquareButton(icon,desc,onClick,modifier,size=52)` 44: surface r14 icon20; 52: raised r16 icon22. `IconGhostButton` 44 no border.
+- `ScreenHeader(title, trailing)` h56 pt16 Manrope 800 24. `Hint(text, center)` 12/17 dim.
+- `PrimaryButton(text,onClick,modifier,enabled)` h52 r16; `SecondaryButton` h48 r14 border; `WarnButton` h44; `WarnCard(title,body,buttonText,onClick)`.
+- `IconSquareButton(icon,desc,onClick,modifier,size=52)` 44: surface r14 icon20; 52: raised r16 icon22.
 - `GlassToggle(checked,onChange)` 48x28 r14 knob 22 inset 3. `ListRow(title, subtitle, divider, minHeight, onClick, trailing)` ; `GlassSwitchRow(title,checked,onChange,subtitle,divider)`; `ChevronIcon()`.
 - `GlassSegmented(options,selected,onSelect)` padding 3(+1) r14 bg=G.bg, items h38 r11 13/600.
-- `StatusPill(text,bg,fg,dot)`, `GlassChip(text,color)`, `TintTile(line1,line2,bg,fg)`, `Dot(color)`.
+- `StatusPill(text,bg,fg,dot)`, `TintTile(line1,line2,bg,fg)`, `Dot(color)`.
 - `PowerOrb(state,onClick)`, `Spark(values,modifier,color)`, `GlassNav(items,position,onSelect)` (caller: start/end/bottom 16).
-- Palette extras on `G`: divider, toggleOff, knobOn, knobOff, track, okBg/okText, warnBg/warnText/warnBorder/warnTitle/warnBody/warnOn, dangerText, neutralText, scrim, mono.
-- Icons (res/drawable, stroke from concept SVG): ic_app_logo, ic_more_horiz, ic_power, ic_arrow_down/up, ic_share, ic_copy, ic_nav_*, ic_close, ic_chevron_right.
+- Palette extras on `G`: divider, toggleOff, knobOn, knobOff, track, okBg/okText, warnBg/warnText/warnBorder/warnTitle/warnBody/warnOn, dangerText, neutralText, mono.
+- Icons (res/drawable, stroke from concept SVG): ic_app_logo, ic_more_horiz, ic_power, ic_arrow_down/up, ic_share, ic_copy, ic_nav_* (home, network, warp, settings), ic_chevron_right.

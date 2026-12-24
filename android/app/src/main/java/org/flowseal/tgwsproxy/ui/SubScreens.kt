@@ -41,7 +41,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -105,7 +104,7 @@ fun AdvancedScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCheck: () -> Uni
             PoolStepper(
                 stringResource(if (f.profiles) R.string.pool_mobile else R.string.pool_ready_title),
                 if (f.profiles) null else stringResource(R.string.pool_size_hint),
-                mobile, { f.poolMobile = it.toString(); f.poolMobileError = null; vm.saveQuiet() }, less, more,
+                mobile, { f.poolMobile = it.toString(); vm.saveQuiet() }, less, more,
                 Modifier.padding(top = 8.dp))
             val total = vm.poolTotal
             val frac = if (total > 0) vm.poolHits.toFloat() / total else 0f
@@ -124,7 +123,7 @@ fun AdvancedScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCheck: () -> Uni
             if (f.profiles) {
                 val wifi = f.poolWifi.toIntOrNull()?.coerceIn(1, 16) ?: mobile
                 PoolStepper(stringResource(R.string.pool_wifi), null, wifi,
-                    { f.poolWifi = it.toString(); f.poolWifiError = null; vm.saveQuiet() }, less, more,
+                    { f.poolWifi = it.toString(); vm.saveQuiet() }, less, more,
                     Modifier.padding(top = 8.dp))
             }
         }

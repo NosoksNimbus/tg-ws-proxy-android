@@ -50,17 +50,14 @@ class FormState {
 
     var portError by mutableStateOf<String?>(null)
     var secretError by mutableStateOf<String?>(null)
-    var poolMobileError by mutableStateOf<String?>(null)
-    var poolWifiError by mutableStateOf<String?>(null)
 }
 
 enum class RunState { OFF, STARTING, ON, ERROR }
 
 class CheckLine(val name: String, val ok: Boolean, val detail: String)
 
-/** Live sessions / cumulative sessions per upstream method, from the core's stats. */
+/** Live sessions per upstream method, from the core's stats. */
 class RouteCounts(val ws: Int, val worker: Int, val cf: Int, val tcp: Int, val h2: Int) {
-    val any get() = ws + worker + cf + tcp + h2 > 0
     companion object {
         val EMPTY = RouteCounts(0, 0, 0, 0, 0)
         fun of(o: JSONObject?) = if (o == null) EMPTY else RouteCounts(
@@ -73,11 +70,6 @@ class DcRoute(val dc: Int, val method: String, val ms: Int)
 
 /** Summary of the previous proxy run, shown on the stopped home screen. */
 class LastSession(val durationMs: Long, val bytes: Long, val errors: Int)
-
-class TrafficTotals(
-    val todayMobile: String, val todayWifi: String,
-    val monthMobile: String, val monthWifi: String,
-)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -93,19 +85,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val history = mutableStateListOf<Float>()
     val upHistory = mutableStateListOf<Float>()
     var lastSession by mutableStateOf<LastSession?>(null); private set
-    var diagLine by mutableStateOf(""); private set
     var poolHits by mutableStateOf(0L); private set
     var poolTotal by mutableStateOf(0L); private set
     /** Idle upstream sockets ready right now / how many the pool aims for; 0 / 0 while stopped. */
     var poolReady by mutableStateOf(0); private set
     var poolTarget by mutableStateOf(0); private set
     var routesActive by mutableStateOf(RouteCounts.EMPTY); private set
-    var routesTotal by mutableStateOf(RouteCounts.EMPTY); private set
     var dcRoutes by mutableStateOf<List<DcRoute>>(emptyList()); private set
     var batteryMode by mutableStateOf("auto"); private set
     var quietCheck by mutableStateOf(false); private set
     var logText by mutableStateOf(""); private set
-    var totals by mutableStateOf(TrafficTotals("", "", "", "")); private set
+    /** Bumped when the traffic counters should be read again. */
+    var totalsVersion by mutableStateOf(0); private set
 
     /** True while the "More" tab is on screen, so the poller only fetches logs then. */
     @Volatile var logVisible = false
@@ -116,11 +107,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var checkHistory by mutableStateOf<List<CheckRun>>(emptyList()); private set
     var vpnActive by mutableStateOf(false); private set
     var checkVerdict by mutableStateOf<String?>(null); private set
-    /** Ordinary sites work but Telegram/Cloudflare do not: offer WARP. */
-    var checkFiltered by mutableStateOf(false); private set
 
     // ---- updates -------------------------------------------------------------------------
-    var updVersionLine by mutableStateOf(""); private set
     var updStatus by mutableStateOf(""); private set
     var updInfo by mutableStateOf<Updater.Info?>(null); private set
     var updInstallLabel by mutableStateOf(""); private set
@@ -219,18 +207,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (form.secret != s) form.secret = s
         val pm = form.poolMobile.trim().toIntOrNull()
         if (pm == null || pm !in 1..16) {
-            form.poolMobileError = str(R.string.invalid_pool)
             if (toastErrors) toast(R.string.invalid_pool)
             return false
         }
-        form.poolMobileError = null
         val pw = form.poolWifi.trim().toIntOrNull() ?: pm
         if (pw !in 1..16) {
-            form.poolWifiError = str(R.string.invalid_pool)
             if (toastErrors) toast(R.string.invalid_pool)
             return false
         }
-        form.poolWifiError = null
 
         val before = Settings.restartSignature(ctx)
         Settings.setFakeTls(ctx, form.fakeTls)
@@ -354,12 +338,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** New random secret; saveForm() restarts a running proxy because the secret is part of the config. */
-    fun regenerateSecret() {
-        newSecret()
-        saveForm()
-    }
-
     fun requestIgnoreBattery() {
         val pm = ctx.getSystemService(PowerManager::class.java)
         if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) return
@@ -417,23 +395,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ============================= connectivity check =====================================
 
-    /** Turns WARP on for every network, waits for the tunnel and checks again. */
-    fun enableWarpAndRecheck() {
-        WarpManager.setEnabled(ctx, true)
-        WarpManager.setWifiEnabled(ctx, true)
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(7000)
-            runCheck()
-        }
-    }
-
     fun runCheck() {
         if (checkRunning) return
         if (!saveForm()) return
         checkRunning = true
         checkLines = emptyList()
         checkVerdict = null
-        checkFiltered = false
         val cfg = Settings.toJson(ctx)
         viewModelScope.launch(Dispatchers.IO) {
             var out: JSONObject? = null
@@ -478,7 +445,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 name, ok, if (ok) str(R.string.check_ms, r.optInt("ms")) else r.optString("error"))
         }
         checkLines = lines
-        checkFiltered = net && !ws && !cf && !tcp
         val extra = if (o.optBoolean("cf_needs_proxy")) "\n" + str(R.string.check_cf_needs_proxy) else ""
         checkVerdict = str(
             when {
@@ -493,12 +459,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ================================ traffic ================================================
 
     fun refreshTotals() {
-        val t = TrafficStore.today(ctx)
-        val m = TrafficStore.month(ctx)
-        fun line(d: Long, u: Long) = "↓ ${TrafficStore.format(d)}  ↑ ${TrafficStore.format(u)}"
-        totals = TrafficTotals(
-            line(t.mobDown, t.mobUp), line(t.wifiDown, t.wifiUp),
-            line(m.mobDown, m.mobUp), line(m.wifiDown, m.wifiUp))
+        totalsVersion++
     }
 
     fun resetTraffic() {
@@ -583,14 +544,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             upRate = null
             poolReady = 0
             poolTarget = 0
-            diagLine = str(R.string.diag_off)
             routesActive = RouteCounts.EMPTY
-            routesTotal = RouteCounts.EMPTY
             dcRoutes = emptyList()
             return
         }
         routesActive = RouteCounts.of(st.optJSONObject("routes_active"))
-        routesTotal = RouteCounts.of(st.optJSONObject("routes_total"))
         val dcObj = st.optJSONObject("dc_routes")
         dcRoutes = if (dcObj == null) emptyList() else dcObj.keys().asSequence()
             .mapNotNull { k ->
@@ -623,15 +581,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastT = now
         lastDown = down
         lastUp = up
-        val total = st.optLong("pool_total")
         poolHits = st.optLong("pool_hits")
-        poolTotal = total
+        poolTotal = st.optLong("pool_total")
         poolReady = st.optInt("pool_ready")
         poolTarget = st.optInt("pool_target")
-        val pool = if (total > 0) "${st.optLong("pool_hits") * 100 / total}%" else "—"
-        diagLine = str(
-            R.string.diag_line,
-            st.optInt("active"), st.optInt("ws"), st.optInt("cf"), st.optInt("tcp"), pool)
     }
 
     private fun fmtRate(bps: Double): String = when {
@@ -647,7 +600,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ?.takeIf { Updater.isNewer(it.version, BuildConfig.VERSION_NAME) }
 
     fun renderUpdate() {
-        updVersionLine = str(R.string.version_line, BuildConfig.VERSION_NAME, BuildConfig.CORE_VERSION)
         val info = currentUpdate()
         updInfo = info
         val last = Settings.lastUpdateCheck(ctx)

@@ -5,7 +5,6 @@ import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -24,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,13 +43,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.flowseal.tgwsproxy.CheckRun
 import org.flowseal.tgwsproxy.MainViewModel
 import org.flowseal.tgwsproxy.Net
 import org.flowseal.tgwsproxy.R
 import org.flowseal.tgwsproxy.RunState
-import org.flowseal.tgwsproxy.Settings
 import org.flowseal.tgwsproxy.TrafficStore
 import org.flowseal.tgwsproxy.WarpManager
 
@@ -166,7 +161,7 @@ fun NetworkScreen(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenCheck: () -> 
         }
         stringResource(R.string.check_row_sub, last.reachable, 3, whenText)
     }
-    val week = remember(vm.totals) { TrafficStore.week(ctx) }
+    val week = remember(vm.totalsVersion) { TrafficStore.week(ctx) }
     val trafficSub = stringResource(
         R.string.traffic_row_sub, fmtBytes(ctx, week.mobDown + week.mobUp + week.wifiDown + week.wifiUp))
 
@@ -307,7 +302,7 @@ fun TrafficScreen(vm: MainViewModel, onBack: () -> Unit) {
     val ctx = LocalContext.current
     BackHandler(onBack = onBack)
     var range by rememberSaveable { mutableStateOf("7") }
-    val days = remember(vm.totals) { TrafficStore.days(ctx, 30) }
+    val days = remember(vm.totalsVersion) { TrafficStore.days(ctx, 30) }
     val sel = days.takeLast(range.toInt())
     val wifi = sel.sumOf { it.wifi }
     val mob = sel.sumOf { it.mobile }

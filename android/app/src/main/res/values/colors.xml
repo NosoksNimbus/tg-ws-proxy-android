@@ -3,29 +3,15 @@
     <!-- Theme: Vice-neon sunset (names kept from the original theme so no code changes are needed) -->
     <!-- surfaces -->
     <color name="bg">#14061F</color>
-    <color name="card">#220B33</color>
-    <color name="card_stroke">#3D1558</color>
-    <color name="field_stroke">#6A2A8F</color>
 
     <!-- text -->
     <color name="text_primary">#FFF1E6</color>
     <color name="text_secondary">#B994C9</color>
 
-    <!-- accents: neon_cyan = main accent (hot pink), neon_violet = orange, neon_pink = error (red) -->
+    <!-- accents: neon_cyan = main accent (hot pink), neon_violet = orange -->
     <color name="neon_cyan">#FF4FA3</color>
     <color name="neon_violet">#FF9A3D</color>
-    <color name="neon_pink">#FF3B3B</color>
-    <color name="neon_green">#3DFFD0</color>
-    <color name="neon_dim">#4A2A63</color>
-    <color name="on_neon">#1A0524</color>
-
-    <color name="nav_bg">#190828</color>
-    <color name="nav_indicator">#4A1260</color>
-    <color name="ok_green">#3DFFD0</color>
-    <color name="log_bg">#0D0314</color>
-    <color name="log_text">#FFC48A</color>
 
     <color name="icon_bg_start">#FF8A3D</color>
     <color name="icon_bg_end">#4A1260</color>
-    <color name="brand_dark">#D93A82</color>
 </resources>

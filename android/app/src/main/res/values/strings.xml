@@ -9,16 +9,13 @@
     <string name="state_error">Error</string>
     <string name="state_off_hint">Tap the power button to start</string>
     <string name="state_on_hint">Telegram → 127.0.0.1:%1$d</string>
-    <string name="chip_core">core %1$s</string>
 
     <!-- actions -->
     <string name="open_in_telegram">Add to Telegram</string>
-    <string name="copy_link">Copy link</string>
     <string name="link_copied">Link copied</string>
     <string name="no_telegram">Telegram is not installed</string>
 
     <!-- connection -->
-    <string name="sec_connection">Connection</string>
     <string name="port">Port</string>
     <string name="secret">Secret</string>
     <string name="secret_new">New secret</string>
@@ -27,13 +24,11 @@
     <string name="invalid_secret">Exactly 32 hex characters</string>
 
     <!-- fallback -->
-    <string name="sec_fallback">Fallback routes</string>
     <string name="cfproxy">Cloudflare fallback routes</string>
     <string name="cf_worker">Cloudflare Worker domains</string>
     <string name="cf_worker_hint">One domain per line. The connection check tests the first two; nothing is removed from the list.</string>
 
     <!-- system -->
-    <string name="sec_system">Stability</string>
     <string name="keep_awake">Keep phone awake</string>
     <string name="keep_awake_hint">Keeps the CPU on while the proxy runs</string>
     <string name="autostart">Autostart</string>
@@ -42,7 +37,6 @@
 
     <!-- updates -->
     <string name="sec_updates">Updates</string>
-    <string name="version_line">Version %1$s · core %2$s</string>
     <string name="update_checked_never">Not checked yet</string>
     <string name="update_checked_at">Checked %1$s</string>
     <string name="update_up_to_date">You have the latest version</string>
@@ -64,7 +58,6 @@
 
     <!-- log -->
     <string name="logs">Log</string>
-    <string name="logs_copy">Copy log</string>
     <string name="logs_empty">Log is empty</string>
 
     <!-- notifications -->
@@ -75,12 +68,9 @@
     <string name="notif_stop">Stop</string>
 
     <string name="restarted_applied">Proxy restarted with the new settings</string>
-    <string name="hint">Settings apply on the next start.</string>
 
     <!-- neon dashboard -->
     <string name="speed_idle">—</string>
-    <string name="diag_off">Start the proxy to see live traffic</string>
-    <string name="diag_line">Sessions %1$d · WS %2$d · CF %3$d · TCP %4$d · pool %5$s</string>
     <string name="pool_size">Connection pool</string>
     <string name="pool_size_hint">More: faster start, but higher battery use</string>
     <string name="invalid_pool">Pool size must be 1–16</string>
@@ -95,7 +85,6 @@
     <!-- connectivity check -->
     <string name="sec_check">Connectivity check</string>
     <string name="check_hint">Measures the time to Telegram over every route: direct WebSocket, direct TCP and Cloudflare.</string>
-    <string name="check_run">Check connection</string>
     <string name="check_running">Checking…</string>
     <string name="check_ms">%1$d ms</string>
     <string name="check_cf_needs_proxy">Cloudflare: start the proxy first to test this route</string>
@@ -106,16 +95,13 @@
     <string name="verdict_none">No route answers. Check your internet, or try another network.</string>
 
     <!-- traffic -->
-    <string name="sec_traffic">Traffic</string>
     <string name="traffic_mobile">Mobile</string>
     <string name="traffic_wifi">Wi-Fi</string>
     <string name="traffic_today">Today</string>
-    <string name="traffic_month">Month</string>
     <string name="traffic_reset">Reset counters</string>
     <string name="traffic_reset_done">Counters reset</string>
 
     <!-- profiles -->
-    <string name="sec_profiles">Network profiles</string>
     <string name="profile_enable">Separate profile for Wi-Fi</string>
     <string name="pool_wifi">Wi-Fi</string>
     <string name="pool_mobile">Mobile network</string>
@@ -131,7 +117,6 @@
     <string name="import_failed">Import failed: %1$s</string>
 
     <!-- log sharing -->
-    <string name="logs_share">Share log</string>
     <string name="share_title">Share log</string>
 
     <!-- alerts -->
@@ -140,56 +125,35 @@
     <string name="alert_start_failed">The proxy did not start: %1$s</string>
     <string name="alert_crashing">The proxy keeps crashing (%1$d times in 10 minutes)</string>
     <string name="verdict_filtered">Ordinary sites are reachable but Telegram and Cloudflare are not. This network seems to filter those addresses. Enable WARP below, or try another network.</string>
-    <string name="save">Save</string>
     <string name="theme_title">Theme</string>
     <string name="theme_glass">Glass</string>
     <string name="theme_gta">GTA</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="theme_light">Light</string>
-    <string name="vpn_active">VPN active — traffic goes through it</string>
     <string name="check_history">Check history</string>
     <string name="check_history_empty">No checks yet. Run one above.</string>
-    <string name="check_history_graph">Reachable routes per check (higher is better)</string>
     <string name="check_history_clear">Clear history</string>
     <string name="net_other">Other</string>
-    <string name="sec_warp">WARP on mobile data</string>
     <string name="warp_auto">Turn on on mobile network</string>
     <string name="warp_auto_hint">Automatically while the proxy is running</string>
-    <string name="warp_pick">Choose config file (.conf)</string>
-    <string name="warp_remove">Remove config</string>
     <string name="warp_st_off">WARP is off.</string>
     <string name="warp_st_noconfig">No config yet: download the AmneziaWG .conf file and tap the button to choose it.</string>
     <string name="warp_st_permission">Android needs your permission to create the VPN. Toggle the switch again to allow it.</string>
     <string name="warp_st_waiting">Waiting for mobile data (WARP stays off on Wi-Fi).</string>
     <string name="warp_st_connecting">Connecting WARP…</string>
-    <string name="warp_st_up">WARP is on.</string>
     <string name="warp_st_error">WARP error: %1$s</string>
     <string name="warp_bad_config">Config not accepted: %1$s</string>
     <string name="warp_note">Config accepted. Skipped unsupported options: %1$s</string>
     <string name="warp_st_paused">Another VPN is on, so WARP is paused. It comes back after that VPN is turned off.</string>
     <string name="warp_notif_title">WARP is paused</string>
     <string name="warp_notif_text">Tap to allow the VPN again and bring WARP back.</string>
-    <string name="help_button">How to use</string>
     <string name="ob_skip">Skip</string>
-    <string name="ob_next">Next</string>
     <string name="ob_done">Get started</string>
-    <string name="ob_battery">Turn off battery optimization</string>
-    <string name="ob_open_warp_site">Open the WARP config site</string>
     <string name="h2_media">HTTP/2 for media</string>
     <string name="tls_fragment">TLS fragmentation</string>
-    <string name="tls_fragment_hint">Sends the start of the TLS handshake in small pieces. Try it if the proxy connects on Wi-Fi but hangs on mobile data.</string>
-    <string name="h2_media_hint">Faster media downloads through Cloudflare (needs the Cloudflare fallback).</string>
     <string name="fake_tls">Fake-TLS domain</string>
-    <string name="fake_tls_hint">Disguises the proxy as HTTPS to this site, e.g. www.google.com. When set, the link uses an ee secret. Empty = off.</string>
     <string name="warp_wifi">Also on Wi-Fi</string>
     <string name="warp_wifi_hint">If Telegram is closed and you are at home</string>
-    <string name="warp_youtube">Route YouTube through WARP</string>
-    <string name="warp_youtube_hint">YouTube apps (official and ReVanced/Vanced) go through the tunnel on any network, even with the Telegram switches off. Needs a WARP config.</string>
-    <string name="check_enable_warp">Enable WARP and re-check</string>
-    <string name="check_warp_no_config">Import a WARP config on the WARP tab, then run the check again.</string>
-    <string name="warp_howto_title">How to get a config</string>
-    <string name="warp_howto_text">1. Open the site below and get a free AmneziaWG config (for mobile networks pick the servers marked [LTE]).\n2. Download the .conf file to your phone.\n3. Tap \"Add config\" above and select it (you can add several; WARP switches between them if one fails).\n4. Pick the apps for the tunnel and turn on the switch. The rest of the phone is unaffected.</string>
-    <string name="warp_open_site">Open the WARP config site</string>
     <string name="warp_v_up">WARP is working</string>
     <string name="warp_v_up_wait">WARP is on, waiting for the first handshake</string>
     <string name="warp_v_wait">WARP is waiting</string>
@@ -200,51 +164,25 @@
     <string name="warp_v_error">WARP error</string>
     <string name="warp_v_off">WARP is off</string>
     <string name="warp_v_noconfig">No config</string>
-    <string name="warp_err_hint">Try: import the config again, switch to another config, or check the VPN permission.</string>
     <string name="warp_st_noapps">No apps selected (or none of them is installed): WARP stays off. Choose apps below.</string>
-    <string name="warp_lbl_config">Config: %1$s</string>
-    <string name="warp_lbl_server">Server: %1$s</string>
-    <string name="warp_lbl_handshake">Last handshake: %1$s ago</string>
-    <string name="warp_lbl_handshake_none">No handshake yet</string>
-    <string name="warp_lbl_traffic">Through the tunnel: sent %1$s, received %2$s</string>
     <string name="warp_age_s">%1$d s</string>
     <string name="warp_age_m">%1$d min</string>
     <string name="warp_age_h">%1$d h</string>
-    <string name="warp_restart">Restart WARP</string>
     <string name="warp_grant">Allow VPN</string>
     <string name="warp_cfgs_title">Configs</string>
-    <string name="warp_cfgs_hint">Tap a config to make it active. If it stops working, WARP switches to the next one by itself.</string>
-    <string name="warp_cfg_add">Add config</string>
-    <string name="warp_cfg_active">active</string>
     <string name="warp_cfg_rename">Rename</string>
     <string name="warp_cfg_delete">Delete</string>
     <string name="warp_cfg_name">Name</string>
-    <string name="warp_cfg_menu">Config actions</string>
-    <string name="warp_failover">Switched to config %1$s</string>
     <string name="warp_ok">OK</string>
     <string name="warp_cancel">Cancel</string>
     <string name="warp_apps_title">Apps in the tunnel</string>
-    <string name="warp_apps_count">Selected apps: %1$d</string>
-    <string name="warp_apps_hint">Only these apps (and nothing else on the phone) go through WARP.</string>
-    <string name="warp_apps_choose">Choose apps</string>
-    <string name="warp_apps_search">Search apps</string>
     <string name="warp_apps_loading">Loading apps…</string>
     <string name="warp_apps_done">Done</string>
     <string name="warp_preset_tg">Telegram</string>
     <string name="warp_preset_yt">YouTube</string>
     <string name="route_title">Route</string>
-    <string name="route_ws">WebSocket (direct)</string>
-    <string name="route_worker">Cloudflare Worker</string>
-    <string name="route_cf">Cloudflare</string>
-    <string name="route_tcp">TCP</string>
-    <string name="route_h2">HTTP/2 (media)</string>
-    <string name="route_unknown">—</string>
-    <string name="route_sum_ws">Traffic goes directly over WebSocket</string>
-    <string name="route_sum_worker">Direct path is blocked — going through a Cloudflare Worker</string>
-    <string name="route_sum_cf">Direct path is blocked — going through Cloudflare</string>
     <string name="route_sum_tcp">TCP only — your carrier may be blocking WebSocket</string>
     <string name="route_sum_h2">Media is loading over HTTP/2</string>
-    <string name="route_sum_idle">No active connections</string>
     <string name="battery_mode">Battery saving</string>
     <string name="battery_mode_hint">Static background, slower number updates. The proxy works as usual.</string>
     <string name="battery_mode_auto">Auto</string>
@@ -253,10 +191,8 @@
     <string name="error_hint">Cannot connect? Open the Network tab → Check connection.</string>
     <string name="power_toggle">Turn the proxy on or off</string>
     <string name="back">Back</string>
-    <string name="net_summary_title">Right now</string>
     <string name="net_sum_off">Proxy is off</string>
     <string name="net_sum_ws">Directly over WebSocket</string>
-    <string name="net_sum_cf">Going through Cloudflare — the direct path is blocked. Works, but slower</string>
     <string name="net_sum_idle">Proxy is on, no active connections</string>
     <string name="net_row_traffic">Traffic and history</string>
     <string name="check_row_never">Not checked yet</string>
@@ -268,7 +204,6 @@
     <string name="menu">Menu</string>
     <string name="share_link_desc">Share link</string>
     <string name="copy_link_desc">Copy link</string>
-    <string name="sec_bypass">Bypass options</string>
     <string name="link_advanced">Advanced</string>
     <string name="link_advanced_sub">Worker, pool, DC IPs</string>
     <string name="link_system">System</string>
@@ -310,18 +245,6 @@
     <string name="ob_t4">Try WARP</string>
     <string name="ob_d4">If Telegram does not load media, turn on WARP for the apps you need.</string>
     <string name="warp_states_title">WARP states</string>
-    <string name="warp_states_open">What do the states mean?</string>
-    <string name="warp_sd_off">Both WARP switches are off.</string>
-    <string name="warp_sd_noconfig">No config. Add an AmneziaWG config on the WARP tab.</string>
-    <string name="warp_sd_waiting">Waiting for mobile data. WARP stays off on Wi-Fi unless that switch is on, and turns on by itself later.</string>
-    <string name="warp_sd_perm">Android needs your permission to create the VPN. Tap "Allow VPN".</string>
-    <string name="warp_sd_connecting">Handshake with the server, usually 1–3 s.</string>
-    <string name="warp_sd_up">The tunnel is up. Only the selected apps go through it.</string>
-    <string name="warp_sd_paused">Another VPN is on. WARP comes back after it is turned off.</string>
-    <string name="warp_sd_noapps">No tunnel needed: choose at least one app.</string>
-    <string name="warp_sd_error">The tunnel failed. WARP tries the next config by itself.</string>
-    <string name="warp_states_foot">On error WARP switches to the next config by itself. Only the traffic of the selected apps goes through the tunnel.</string>
-    <string name="route_best">Fastest: %1$s · %2$d ms</string>
     <string name="quiet_check">Quiet self-check</string>
     <string name="quiet_check_hint">Background connection check every 10 minutes, no notifications</string>
     <string name="rate_b">%1$.0f B/s</string>

@@ -4,7 +4,6 @@ import android.content.Context
 
 /** What the app needs from the proxy core. */
 interface CoreEngine {
-    val name: String
     /** Starts the proxy; returns "" on success or an error text. */
     fun start(cfgJson: String): String
     fun stop()
@@ -39,8 +38,6 @@ object Engine {
 
 /** JNI bridge to libtgws_core.so. */
 class RustEngine private constructor() : CoreEngine {
-    override val name = "rust"
-
     private external fun nStart(cfg: String): String
     private external fun nStop()
     private external fun nIsRunning(): Boolean

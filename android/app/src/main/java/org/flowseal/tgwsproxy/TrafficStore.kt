@@ -32,10 +32,6 @@ object TrafficStore {
             .apply()
     }
 
-    fun today(ctx: Context): Totals = sum(ctx, day())
-
-    fun month(ctx: Context): Totals = sum(ctx, day().substring(0, 6))
-
     /** Totals for the last 7 days including today. */
     fun week(ctx: Context): Totals {
         val fmt = SimpleDateFormat("yyyyMMdd", Locale.US)
