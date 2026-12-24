@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
         )
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) CrashLog.showIfAny(this)
 
         maybeAskNotifications()
         Themes.current = AppTheme.of(Settings.theme(this))

@@ -447,4 +447,7 @@
     <string name="autostart_sub">Start after the phone boots and after updates</string>
     <string name="verbose_sub">For troubleshooting. The log grows faster</string>
     <string name="update_auto_sub">When the app starts</string>
+    <string name="crash_title">The app crashed</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_close">Close</string>
 </resources>

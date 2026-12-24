@@ -13,5 +13,6 @@
 # --- Misc --------------------------------------------------------------------------------
 # Kotlin metadata is needed for Compose reflection-free code paths but is harmless to keep;
 # annotations and generic signatures come from the default rules already.
+# Open source: keep names so that on-device crash reports are readable.
+-dontobfuscate
 -keepattributes SourceFile,LineNumberTable
--renamesourcefileattribute SourceFile

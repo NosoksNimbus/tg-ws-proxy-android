@@ -7,6 +7,7 @@ import kotlin.concurrent.thread
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         thread(name = "core-warmup", priority = Thread.MIN_PRIORITY) {
             try {
                 Engine.get(this)

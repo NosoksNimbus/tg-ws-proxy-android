@@ -447,4 +447,7 @@
     <string name="autostart_sub">Запускать после включения телефона и обновления</string>
     <string name="verbose_sub">Для поиска проблем. Журнал растёт быстрее</string>
     <string name="update_auto_sub">При запуске приложения</string>
+    <string name="crash_title">Приложение вылетело</string>
+    <string name="crash_copy">Копировать</string>
+    <string name="crash_close">Закрыть</string>
 </resources>
