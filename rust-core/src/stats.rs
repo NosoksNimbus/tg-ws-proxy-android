@@ -119,10 +119,11 @@ pub fn reset() {
     }
 }
 
-/// Same JSON keys the Python core reports.
+/// The keys the Python core reports, plus routes and the pool's ready / target socket counts.
 pub fn json() -> String {
     let h = POOL_HITS.load(Relaxed);
     let m = POOL_MISSES.load(Relaxed);
+    let (ready, target) = crate::proxy::pool_counts();
     let dc_routes: Vec<String> = DC_ROUTES
         .lock()
         .unwrap_or_else(|p| p.into_inner())
@@ -130,7 +131,7 @@ pub fn json() -> String {
         .map(|(dc, (r, ms))| format!("\"{dc}\":{{\"method\":\"{}\",\"ms\":{ms}}}", r.name()))
         .collect();
     format!(
-        "{{\"up\":{},\"down\":{},\"active\":{},\"total\":{},\"ws\":{},\"cf\":{},\"tcp\":{},\"errors\":{},\"pool_hits\":{},\"pool_total\":{},\"routes_active\":{},\"routes_total\":{},\"dc_routes\":{{{}}}}}",
+        "{{\"up\":{},\"down\":{},\"active\":{},\"total\":{},\"ws\":{},\"cf\":{},\"tcp\":{},\"errors\":{},\"pool_hits\":{},\"pool_total\":{},\"pool_ready\":{ready},\"pool_target\":{target},\"routes_active\":{},\"routes_total\":{},\"dc_routes\":{{{}}}}}",
         UP.load(Relaxed), DOWN.load(Relaxed), ACTIVE.load(Relaxed), TOTAL.load(Relaxed),
         WS.load(Relaxed), CF.load(Relaxed), TCP.load(Relaxed), ERRORS.load(Relaxed), h, h + m,
         routes_obj(route_active), routes_obj(route_total), dc_routes.join(",")
@@ -166,7 +167,7 @@ mod tests {
         note_dc_route(4242, Route::Cf, 123);
         note_dc_route(4243, Route::Tcp, -1);
         let v: serde_json::Value = serde_json::from_str(&json()).expect("stats must be valid JSON");
-        for k in ["up", "down", "active", "total", "ws", "cf", "tcp", "errors", "pool_hits", "pool_total"] {
+        for k in ["up", "down", "active", "total", "ws", "cf", "tcp", "errors", "pool_hits", "pool_total", "pool_ready", "pool_target"] {
             assert!(v[k].is_u64(), "existing key {k} missing");
         }
         for obj in ["routes_active", "routes_total"] {

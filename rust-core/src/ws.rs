@@ -400,6 +400,16 @@ impl WsConn {
     }
 }
 
+#[cfg(test)]
+impl WsConn {
+    /// A socket with no handshake, for pool tests.
+    pub(crate) fn idle_for_test(stream: Stream) -> WsConn {
+        let (r, w) = tokio::io::split(stream);
+        let w = WsWriter::new(w);
+        WsConn { r: WsReader { r, w: w.clone() }, w, connect_ms: 0 }
+    }
+}
+
 impl WsReader {
     /// Non-blocking liveness probe of an idle socket: pending read = healthy; EOF, error or
     /// unexpected data (ping/close frame; the bytes are consumed, so the socket must be dropped) = dead.

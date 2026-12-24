@@ -536,6 +536,25 @@ impl Shared {
             .map(|(m, _, ms)| (m, ms))
     }
 
+    /// (idle sockets ready right now, target) of the direct pool, for the stats. Counts the keys
+    /// `warmup` maintains (each DC, plain and media); test-DC and CF Worker sockets are not included.
+    /// Dead or expired sockets are dropped on the way, as `pool_get` would do.
+    fn pool_counts(&self) -> (usize, usize) {
+        let per_key = self.pool_size.load(Relaxed);
+        let target = per_key * self.cfg.dc.len() * 2;
+        let mut ready = 0;
+        if let Ok(mut p) = self.pool.lock() {
+            for (key, q) in p.idle.iter_mut() {
+                if key.2 {
+                    continue;
+                }
+                q.retain_mut(|(c, t)| t.elapsed() < POOL_MAX_AGE && c.is_alive());
+                ready += q.len().min(per_key); // may briefly exceed it after the size was lowered
+            }
+        }
+        (ready, target)
+    }
+
     fn drop_stale(&self) {
         if let Ok(mut p) = self.pool.lock() {
             for q in p.idle.values_mut() {
@@ -1273,6 +1292,17 @@ pub fn is_running() -> bool {
     RUNNING.load(Relaxed)
 }
 
+/// (ready, target) of the running proxy's direct pool; (0, 0) when it is stopped. Never waits:
+/// it is called from the UI, so it also reports (0, 0) while a start or restart holds the lock.
+pub fn pool_counts() -> (usize, usize) {
+    let guard = match CORE.try_lock() {
+        Ok(g) => g,
+        Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
+        Err(std::sync::TryLockError::WouldBlock) => return (0, 0),
+    };
+    guard.as_ref().map_or((0, 0), |r| r.sh.pool_counts())
+}
+
 pub fn network_changed(hard: bool) {
     let guard = match CORE.lock() {
         Ok(g) => g,
@@ -1343,6 +1373,44 @@ mod tests {
         assert!((3.7..3.8).contains(&lo) && (6.2..6.3).contains(&hi), "{lo} {hi}");
         assert!(jittered_backoff(3, 5, 300, 0.5).as_secs() == 20);
         assert!(jittered_backoff(99, 5, 300, 1.0).as_secs() <= 375, "capped");
+    }
+
+    #[test]
+    fn pool_counts_only_live_fresh_sockets() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let _e = rt.enter();
+        let sh = Shared::new(config::parse(&cfg(1, ",\"pool_size\":2,\"dc_ip\":[\"2:127.0.0.1\",\"4:127.0.0.1\"]")).unwrap());
+        assert_eq!(sh.pool_counts(), (0, 8), "2 per DC and kind, 2 DCs, plain + media");
+
+        let mut peers = Vec::new(); // keeps the far ends open
+        let mut live = || {
+            let (a, b) = tokio::io::duplex(64);
+            peers.push(b);
+            WsConn::idle_for_test(Box::new(a))
+        };
+        let dead = WsConn::idle_for_test(Box::new(tokio::io::duplex(64).0));
+        let now = Instant::now();
+        let expired = now.checked_sub(POOL_MAX_AGE + Duration::from_secs(1));
+        {
+            let mut p = sh.pool.lock().unwrap();
+            let q = p.idle.entry((2, false, false)).or_default();
+            q.push_back((live(), now));
+            q.push_back((dead, now));
+            if let Some(old) = expired {
+                q.push_back((live(), old));
+            }
+            // over the per-key size (it was lowered): only the size counts
+            let q = p.idle.entry((4, true, false)).or_default();
+            for _ in 0..3 {
+                q.push_back((live(), now));
+            }
+            // test-DC sockets are not part of the target
+            p.idle.entry((2, false, true)).or_default().push_back((live(), now));
+        }
+        assert_eq!(sh.pool_counts(), (3, 8));
+        assert_eq!(sh.pool.lock().unwrap().idle[&(2, false, false)].len(), 1, "dead and expired dropped");
+        sh.reset_pools();
+        assert_eq!(sh.pool_counts(), (0, 8));
     }
 
     #[test]

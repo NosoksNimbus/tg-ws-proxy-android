@@ -11,7 +11,8 @@ interface CoreEngine {
     fun isRunning(): Boolean
     fun networkChanged(hard: Boolean)
     fun setTuning(poolSize: Int)
-    /** Cheap JSON snapshot (up, down, active, total, ws, cf, tcp, errors, pool_hits, pool_total). */
+    /** Cheap JSON snapshot (up, down, active, total, ws, cf, tcp, errors, pool_hits, pool_total,
+     *  pool_ready, pool_target). */
     fun stats(): String
     fun logs(): String
     fun diagnose(cfgJson: String): String

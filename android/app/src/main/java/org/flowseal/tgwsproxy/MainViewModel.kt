@@ -96,6 +96,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var diagLine by mutableStateOf(""); private set
     var poolHits by mutableStateOf(0L); private set
     var poolTotal by mutableStateOf(0L); private set
+    /** Idle upstream sockets ready right now / how many the pool aims for; 0 / 0 while stopped. */
+    var poolReady by mutableStateOf(0); private set
+    var poolTarget by mutableStateOf(0); private set
     var routesActive by mutableStateOf(RouteCounts.EMPTY); private set
     var routesTotal by mutableStateOf(RouteCounts.EMPTY); private set
     var dcRoutes by mutableStateOf<List<DcRoute>>(emptyList()); private set
@@ -578,6 +581,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             downRate = null
             upRate = null
+            poolReady = 0
+            poolTarget = 0
             diagLine = str(R.string.diag_off)
             routesActive = RouteCounts.EMPTY
             routesTotal = RouteCounts.EMPTY
@@ -621,6 +626,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val total = st.optLong("pool_total")
         poolHits = st.optLong("pool_hits")
         poolTotal = total
+        poolReady = st.optInt("pool_ready")
+        poolTarget = st.optInt("pool_target")
         val pool = if (total > 0) "${st.optLong("pool_hits") * 100 / total}%" else "—"
         diagLine = str(
             R.string.diag_line,

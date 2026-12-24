@@ -111,7 +111,8 @@ fun AdvancedScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCheck: () -> Uni
             val frac = if (total > 0) vm.poolHits.toFloat() / total else 0f
             BarMeter(frac, 8.dp, G.track, G.mint, Modifier.padding(top = 12.dp))
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Txt(if (vm.runState == RunState.ON) stringResource(R.string.pool_ready, mobile, mobile) else "",
+                Txt(if (vm.runState == RunState.ON && vm.poolTarget > 0)
+                        stringResource(R.string.pool_ready, vm.poolReady, vm.poolTarget) else "",
                     12f, color = G.textDim)
                 Txt(if (total > 0) stringResource(R.string.pool_hits, (vm.poolHits * 100 / total).toInt(), vm.poolHits, total)
                     else stringResource(R.string.pool_hits_none), 12f, color = G.textDim)
