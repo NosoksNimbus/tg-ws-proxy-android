@@ -28,7 +28,7 @@
 - WarpApps full screen: search 48, chips 40, list rows 60, checkbox 24 r7, done 52 -> WarpCard.kt WarpAppsScreen/PresetChip; MainActivity overlay 8
 - WarpStates items r18 12/14 dot 12 -> SubScreens.kt WarpStatesScreen
 - Settings: theme tiles border 2 swatch 34/r9, value rows, toggles rows 56, link rows -> ui/SettingsScreen.kt
-- Advanced: toggle+segmented, mono code boxes 13/20, pool stepper 44 + bar 8 -> SubScreens.kt AdvancedScreen; Parts.kt MonoInput/PoolStepper/BarMeter
+- Advanced: toggle, mono code boxes 13/20, pool stepper 44 + bar 8 -> SubScreens.kt AdvancedScreen; Parts.kt MonoInput/PoolStepper/BarMeter
 - System: rows min60 sub 12/17, background card dots 10, battery segmented, tile text 13/19 -> SubScreens.kt SystemScreen; Parts.kt DotLine
 - More: update box r16 #101E36/#2A5A94, progress 6, backup buttons 48, link rows 56, footer -> SubScreens.kt MoreScreen
 - Log: chips h36 r12, box #0A101C mono 11.5/18 max 560, buttons 48 gap10 -> SubScreens.kt LogScreen

@@ -73,18 +73,10 @@ fun AdvancedScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCheck: () -> Uni
     val f = vm.form
     // Text boxes are saved when the page closes; toggles / stepper save at once.
     DisposableEffect(Unit) { onDispose { vm.saveQuiet() } }
-    var cfPort by rememberSaveable { mutableStateOf("auto") }
     SubPage(stringResource(R.string.link_advanced), onBack) {
         GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 14.dp)) {
             GlassSwitchRow(stringResource(R.string.adv_cf_title), f.cfproxy, { f.cfproxy = it; vm.saveQuiet() },
                 stringResource(R.string.adv_cf_sub))
-            Txt(stringResource(R.string.adv_cf_port), 12f, Modifier.padding(bottom = 6.dp), G.textDim)
-            GlassSegmented(
-                listOf(
-                    "auto" to stringResource(R.string.adv_port_auto),
-                    "443" to stringResource(R.string.adv_port_443),
-                    "80" to stringResource(R.string.adv_port_80)),
-                cfPort, { cfPort = it })
         }
 
         GapH(12.dp)

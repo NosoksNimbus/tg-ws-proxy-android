@@ -270,7 +270,7 @@
     <string name="copy_link_desc">Copy link</string>
     <string name="sec_bypass">Bypass options</string>
     <string name="link_advanced">Advanced</string>
-    <string name="link_advanced_sub">Worker, pool, DC IPs, Cloudflare mode</string>
+    <string name="link_advanced_sub">Worker, pool, DC IPs</string>
     <string name="link_system">System</string>
     <string name="link_system_sub">Battery, autostart, backup</string>
     <string name="sys_background">Background operation</string>
@@ -427,10 +427,6 @@
     <string name="edit_cancel">Cancel</string>
     <string name="adv_cf_title">Fallback routes via Cloudflare</string>
     <string name="adv_cf_sub">Used if the direct path is closed</string>
-    <string name="adv_cf_port">Cloudflare port</string>
-    <string name="adv_port_auto">Auto</string>
-    <string name="adv_port_443">443 (TLS)</string>
-    <string name="adv_port_80">80 (HTTP)</string>
     <string name="adv_live">%1$d alive</string>
     <string name="adv_check_domains">Check domains</string>
     <string name="pool_ready_title">Ready connections</string>

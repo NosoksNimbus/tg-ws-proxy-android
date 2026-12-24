@@ -270,7 +270,7 @@
     <string name="copy_link_desc">Скопировать ссылку</string>
     <string name="sec_bypass">Обход блокировок</string>
     <string name="link_advanced">Расширенные</string>
-    <string name="link_advanced_sub">Worker, пул, DC IP, режим Cloudflare</string>
+    <string name="link_advanced_sub">Worker, пул, DC IP</string>
     <string name="link_system">Система</string>
     <string name="link_system_sub">Батарея, автозапуск, резервная копия</string>
     <string name="sys_background">Работа в фоне</string>
@@ -427,10 +427,6 @@
     <string name="edit_cancel">Отмена</string>
     <string name="adv_cf_title">Запасные пути через Cloudflare</string>
     <string name="adv_cf_sub">Включаются, если прямой путь закрыт</string>
-    <string name="adv_cf_port">Порт Cloudflare</string>
-    <string name="adv_port_auto">Авто</string>
-    <string name="adv_port_443">443 (TLS)</string>
-    <string name="adv_port_80">80 (HTTP)</string>
     <string name="adv_live">%1$d живых</string>
     <string name="adv_check_domains">Проверить домены</string>
     <string name="pool_ready_title">Готовых соединений</string>
