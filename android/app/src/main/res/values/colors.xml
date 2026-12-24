@@ -12,6 +12,6 @@
     <color name="neon_cyan">#FF4FA3</color>
     <color name="neon_violet">#FF9A3D</color>
 
-    <color name="icon_bg_start">#FF8A3D</color>
-    <color name="icon_bg_end">#4A1260</color>
+    <color name="icon_bg_start">#2B8CF0</color>
+    <color name="icon_bg_end">#0B1A3A</color>
 </resources>

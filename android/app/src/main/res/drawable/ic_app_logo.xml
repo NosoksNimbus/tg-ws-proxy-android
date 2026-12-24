@@ -1,9 +1,16 @@
-<!-- Generated from the design concept inline SVG (viewBox 24, stroke icons). -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome form of the launcher mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M21 3L10 14" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M21 3l-7 18-4-7-7-4z" />
+    android:viewportWidth="62" android:viewportHeight="62">
+    <group android:translateX="-23" android:translateY="-23">
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7"
+            android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M36.9,38.6A23,23 0 0 1 71.1,38.6" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7"
+            android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M71.1,69.4A23,23 0 0 1 36.9,69.4" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7"
+            android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M27,54H81" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7"
+            android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M73,46L81,54L73,62" />
+    </group>
 </vector>
