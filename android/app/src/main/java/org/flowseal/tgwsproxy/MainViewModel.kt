@@ -628,9 +628,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun fmtRate(bps: Double): String = when {
-        bps >= 1_048_576 -> String.format(java.util.Locale.getDefault(), str(R.string.rate_mb), bps / 1_048_576)
-        bps >= 1024 -> String.format(java.util.Locale.getDefault(), str(R.string.rate_kb), bps / 1024)
-        else -> String.format(java.util.Locale.getDefault(), str(R.string.rate_b), bps)
+        bps >= 1_048_576 -> str(R.string.rate_mb, bps / 1_048_576)
+        bps >= 1024 -> str(R.string.rate_kb, bps / 1024)
+        else -> str(R.string.rate_b, bps)
     }
 
     // ================================ updates ================================================
