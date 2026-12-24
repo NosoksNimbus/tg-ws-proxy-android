@@ -30,7 +30,7 @@
     <string name="sec_fallback">Резервные маршруты</string>
     <string name="cfproxy">Запасные пути Cloudflare</string>
     <string name="cf_worker">Домены Cloudflare Worker</string>
-    <string name="cf_worker_hint">По одному домену на строку. Приложение проверит каждый и уберёт тот, что не отвечает.</string>
+    <string name="cf_worker_hint">По одному домену на строку. Проверка связи проверяет первые два; из списка ничего не удаляется.</string>
 
     <!-- system -->
     <string name="sec_system">Стабильность</string>
@@ -428,7 +428,7 @@
     <string name="adv_cf_title">Запасные пути через Cloudflare</string>
     <string name="adv_cf_sub">Включаются, если прямой путь закрыт</string>
     <string name="adv_live">%1$d живых</string>
-    <string name="adv_check_domains">Проверить домены</string>
+    <string name="adv_check_domains">Проверить связь</string>
     <string name="pool_ready_title">Готовых соединений</string>
     <string name="pool_less">Меньше</string>
     <string name="pool_more">Больше</string>

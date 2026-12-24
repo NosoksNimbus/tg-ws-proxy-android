@@ -30,7 +30,7 @@
     <string name="sec_fallback">Fallback routes</string>
     <string name="cfproxy">Cloudflare fallback routes</string>
     <string name="cf_worker">Cloudflare Worker domains</string>
-    <string name="cf_worker_hint">One domain per line. The app checks each one and removes any that does not respond.</string>
+    <string name="cf_worker_hint">One domain per line. The connection check tests the first two; nothing is removed from the list.</string>
 
     <!-- system -->
     <string name="sec_system">Stability</string>
@@ -428,7 +428,7 @@
     <string name="adv_cf_title">Fallback routes via Cloudflare</string>
     <string name="adv_cf_sub">Used if the direct path is closed</string>
     <string name="adv_live">%1$d alive</string>
-    <string name="adv_check_domains">Check domains</string>
+    <string name="adv_check_domains">Check connection</string>
     <string name="pool_ready_title">Ready connections</string>
     <string name="pool_less">Fewer</string>
     <string name="pool_more">More</string>
