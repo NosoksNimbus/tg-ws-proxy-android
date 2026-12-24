@@ -1,4 +1,4 @@
-# Shared components (ui/Glass.kt) - px = dp/sp 1:1
+# Shared components (ui/Theme, Texts, Cards, Buttons, Controls, Widgets .kt) - px = dp/sp 1:1
 - `Txt(text, size, modifier, color=G.text, weight, family=Inter, lineHeight=0, letterSpacing=0, align, maxLines)`: CSS-like text. `Heading(text,size,modifier,color,weight=Bold,lineHeight,align)` Manrope. `MonoText(text,modifier,size=14,color=G.mono,lineHeight)`.
 - `GlassCard(modifier, corner=20, padding=PaddingValues(h16,v14), fill, borderColor){}` (+ overload `padding: Dp`). `ListCard(modifier){}` padding 4/16.
 - `ScreenHeader(title, trailing)` h56 pt16 Manrope 800 24. `Hint(text, center)` 12/17 dim.

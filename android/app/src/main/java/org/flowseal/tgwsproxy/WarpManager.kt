@@ -248,9 +248,6 @@ object WarpManager {
         return list.firstOrNull { it.id == id } ?: list.firstOrNull()
     }
 
-    private fun endpointOf(text: String): String? =
-        Regex("(?im)^\\s*Endpoint\\s*=\\s*(\\S+)").find(text)?.groupValues?.get(1)
-
     fun configs(ctx: Context): List<ConfigInfo> = synchronized(cfgLock) {
         loadConfigs(ctx).map { ConfigInfo(it.id, it.name, endpointOf(it.text)) }
     }
@@ -351,36 +348,6 @@ object WarpManager {
             list.add(Stored(id, name, text))
             storeConfigs(ctx, list, id)
         }
-    }
-
-    private fun normalize(raw: String): String =
-        raw.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').replace('\t', ' ').trim()
-
-    /** Calls a no-arg getter by name, so this code does not depend on the library's exact API. */
-    private fun getter(e: Exception, name: String): Any? = try {
-        e.javaClass.getMethod(name).invoke(e)
-    } catch (_: Exception) {
-        null
-    }
-
-    /** The option name the parser did not recognise, or null for any other kind of error. */
-    private fun unknownKey(e: Exception): String? {
-        val reason = getter(e, "getReason")?.toString() ?: return null
-        if (!reason.contains("UNKNOWN", ignoreCase = true)) return null
-        val txt = getter(e, "getText")?.toString() ?: return null
-        return txt.substringBefore('=').trim().ifEmpty { null }
-    }
-
-    /** Human-readable parser error (BadConfigException has no message of its own). */
-    private fun describe(e: Exception): String = buildString {
-        append(e.javaClass.simpleName)
-        for (n in listOf("getSection", "getLocation", "getReason")) {
-            getter(e, n)?.let { append(' ').append(n.removePrefix("get").lowercase()).append('=').append(it) }
-        }
-        // The offending text can contain secrets (keys), so only show its option name.
-        getter(e, "getText")?.toString()?.substringBefore('=')?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 }
-            ?.let { append(" key=").append(it) }
-        e.cause?.let { append(" cause=").append(it.javaClass.simpleName) }
     }
 
     /** Non-null when the system VPN consent dialog has to be shown first. */
@@ -577,65 +544,6 @@ object WarpManager {
     private fun backend(ctx: Context): GoBackend =
         backend ?: makeBackend(ctx.applicationContext).also { backend = it }
 
-    /**
-     * The library's GoBackend runs PreUp/PostUp/PreDown/PostDown hooks through a
-     * TunnelActionHandler; with the plain one-argument constructor it is null and starting a
-     * tunnel crashes with a NullPointerException. We give it a handler that does nothing
-     * (WARP configs have no hook scripts). Done by reflection so this does not depend on the
-     * handler's exact method list or on how the library accepts it (constructor or setter).
-     */
-    private fun makeBackend(app: Context): GoBackend {
-        try {
-            val hCls = Class.forName("org.amnezia.awg.backend.TunnelActionHandler")
-            val handler = java.lang.reflect.Proxy.newProxyInstance(
-                hCls.classLoader, arrayOf(hCls),
-                java.lang.reflect.InvocationHandler { _, m, _ ->
-                    when (m.returnType) {
-                        java.lang.Boolean.TYPE -> false
-                        java.lang.Integer.TYPE -> 0
-                        java.lang.Long.TYPE -> 0L
-                        else -> null
-                    }
-                },
-            )
-            GoBackend::class.java.constructors.firstOrNull {
-                it.parameterTypes.size == 2 &&
-                    it.parameterTypes[0] == Context::class.java &&
-                    it.parameterTypes[1] == hCls
-            }?.let { return it.newInstance(app, handler) as GoBackend }
-
-            // Older builds: one-arg constructor plus a setter.
-            val b = GoBackend::class.java.constructors
-                .first { it.parameterTypes.size == 1 && it.parameterTypes[0] == Context::class.java }
-                .newInstance(app) as GoBackend
-            GoBackend::class.java.methods.firstOrNull {
-                it.name.contains("TunnelActionHandler", ignoreCase = true) &&
-                    it.parameterTypes.size == 1 && it.parameterTypes[0] == hCls
-            }?.invoke(b, handler)
-            return b
-        } catch (e: Exception) {
-            Log.w(TAG, "backend setup fallback: $e")
-            // Last resort: in 2.3.7 the (Context, TunnelActionHandler) constructor is
-            // the only one, so a null handler must never be passed.
-            val hCls = Class.forName("org.amnezia.awg.backend.TunnelActionHandler")
-            val ctor = GoBackend::class.java.constructors.first {
-                it.parameterTypes.size == 2 && it.parameterTypes[1] == hCls
-            }
-            val handler = java.lang.reflect.Proxy.newProxyInstance(
-                hCls.classLoader, arrayOf(hCls),
-                java.lang.reflect.InvocationHandler { _, m, _ ->
-                    when (m.returnType) {
-                        java.lang.Boolean.TYPE -> false
-                        java.lang.Integer.TYPE -> 0
-                        java.lang.Long.TYPE -> 0L
-                        else -> null
-                    }
-                },
-            )
-            return ctor.newInstance(app, handler) as GoBackend
-        }
-    }
-
     private fun up(ctx: Context) {
         if (isUp || connecting) return
         connecting = true
@@ -720,21 +628,6 @@ object WarpManager {
             }
         }
     }
-
-    // ---- config post-processing ------------------------------------------------------
-
-    /** Adds "IncludedApplications": only the given packages use the tunnel. */
-    private fun withApps(raw: String, pkgs: List<String>): String {
-        if (Regex("(?im)^\\s*(Included|Excluded)Applications\\s*=").containsMatchIn(raw)) return raw
-        val header = Regex("(?im)^\\s*\\[Interface\\][^\\n]*$")
-        // Fail closed: without the section header (or without apps) we must not tunnel every app.
-        if (!header.containsMatchIn(raw)) throw IllegalStateException("no [Interface] section")
-        if (pkgs.isEmpty()) throw IllegalStateException("no apps selected")
-        return header.replaceFirst(raw, Regex.escapeReplacement(
-            "[Interface]\nIncludedApplications = " + pkgs.joinToString(", ")))
-    }
-
-    private fun keyOf(configId: String?, pkgs: List<String>): String = (configId ?: "") + "|" + pkgs.joinToString(",")
 
     // ---- statistics, health, failover, restart ----------------------------------------
 
