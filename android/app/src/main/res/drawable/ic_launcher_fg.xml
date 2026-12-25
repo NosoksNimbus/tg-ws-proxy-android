@@ -1,14 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A passage through a broken ring, inside the adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M36.9,38.6A23,23 0 0 1 71.1,38.6" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M71.1,69.4A23,23 0 0 1 36.9,69.4" />
-    <path android:fillColor="#00000000" android:strokeColor="#FF5CF2B8" android:strokeWidth="7"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M27,54H81" />
-    <path android:fillColor="#00000000" android:strokeColor="#FF5CF2B8" android:strokeWidth="7"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M73,46L81,54L73,62" />
+    <group android:translateX="27.6" android:translateY="29" android:scaleX="2.2" android:scaleY="2.2">
+        <path android:fillColor="#4D000000"
+            android:pathData="M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4z" />
+    </group>
+    <group android:translateX="27.6" android:translateY="26" android:scaleX="2.2" android:scaleY="2.2">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4z" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M12,3.1V20.8C8,19.7 5,15.6 5,11V6.2Z" />
+        <path android:fillColor="#FFE4E9F4"
+            android:pathData="M12,3.1L19,6.2V11C19,15.6 16,19.7 12,20.8Z" />
+    </group>
+    <group android:translateX="31.2" android:translateY="29" android:scaleX="2.0" android:scaleY="2.0">
+        <path android:fillColor="#38000000"
+            android:pathData="M13.2,5.5L7.8,13h3.6l-0.8,5.5l5.6,-8h-3.7z" />
+    </group>
+    <group android:translateX="30" android:translateY="28" android:scaleX="2.0" android:scaleY="2.0">
+        <path android:fillColor="#FF5A667A"
+            android:pathData="M13.2,5.5L7.8,13h3.6l-0.8,5.5l5.6,-8h-3.7z" />
+    </group>
+    <path android:fillColor="#E6FFFFFF"
+        android:pathData="M78,24.5Q78,29 82.5,29Q78,29 78,33.5Q78,29 73.5,29Q78,29 78,24.5Z" />
+    <path android:fillColor="#CCFFFFFF"
+        android:pathData="M30,69.2Q30,72 32.8,72Q30,72 30,74.8Q30,72 27.2,72Q30,72 30,69.2Z" />
 </vector>
