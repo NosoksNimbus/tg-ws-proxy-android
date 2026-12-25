@@ -20,3 +20,6 @@
 | DC tiles | margin-top 12 gap 8, flex1 r12 padding 6/8 11/15; green #0F2A22/#6EE7B7, amber #2E2410/#F5C86B; line 2 weight 600 |
 | Buttons | margin-top 12 padding 0 20 gap 10; primary flex1 h52 r16 #3AA6FF text #06101F Inter 15/600; copy icon button 52x52 r16 border #24324F bg #162036 icon 22 (the concept also draws a share button; removed on request) |
 | Nav | left/right/bottom 16, h64, r24, bg #121A2B border 1, padding 6, gap 4; item r18 icon 22 + label 11/600 gap 2; active bg #1B2A47 #6CC0FF, else #8FA1BC |
+
+## Home does not scroll
+Header and button row are fixed; the orb (up to 190, compact 170) takes the remaining height, so shortage shrinks it and never clips the buttons. Bottom reserve 88 + navigation inset. Compact when height / font scale < 545: header 48, title 22/28, stat cards one line without sparklines, route card without the diagram (route name in the title row). DC tiles are one row, at most 4 (3 when narrower than 320 inside the margins), then "+N"; tile = "DC2 WS" / "45 мс".

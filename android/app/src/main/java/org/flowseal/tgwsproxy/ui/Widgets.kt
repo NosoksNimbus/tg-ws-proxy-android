@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -61,13 +60,13 @@ fun TagBadge(
 // ---- hero: the power button -------------------------------------------------------------
 
 /**
- * 190x190 hero. The ring is the concept's 220-unit SVG scaled by 190/220: radius 98, stroke 10,
+ * The hero button, [diameter] 190 in the concept. The ring is the concept's 220-unit SVG: radius 98, stroke 10,
  * track #1B2740, progress arc 570/616 of the circumference starting at 12 o'clock, round caps.
- * Inside: 120dp disc (inset 35) with surface fill, 1dp border and the 48dp power icon.
+ * Inside: a disc (120 of 190) with surface fill, 1dp border and the power icon (48 of 190).
  * OFF: track only, dim icon. ON: green arc + green icon.
  */
 @Composable
-fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier, diameter: Dp = 190.dp) {
     val accent = when (state) {
         RunState.ON -> G.mint
         RunState.STARTING -> G.cyan
@@ -81,8 +80,9 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
         0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "rot"))
 
     Box(
-        modifier.size(190.dp).clickable(
+        modifier.size(diameter).clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.width / 220f
@@ -100,11 +100,11 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
             }
         }
         Box(
-            Modifier.offset(35.dp, 35.dp).size(120.dp).clip(CircleShape).background(G.surface)
+            Modifier.size(diameter * (120f / 190f)).clip(CircleShape).background(G.surface)
                 .border(1.dp, G.border, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_power), androidx.compose.ui.res.stringResource(R.string.power_toggle), tint = accent, modifier = Modifier.size(48.dp))
+            Icon(painterResource(R.drawable.ic_power), androidx.compose.ui.res.stringResource(R.string.power_toggle), tint = accent, modifier = Modifier.size(diameter * (48f / 190f)))
         }
     }
 }
@@ -193,8 +193,8 @@ fun StatusPill(text: String, bg: Color, fg: Color, dot: Color, modifier: Modifie
 @Composable
 fun TintTile(line1: String, line2: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(bg).padding(horizontal = 8.dp, vertical = 6.dp)) {
-        Txt(line1, 11f, color = fg, lineHeight = 15f)
-        Txt(line2, 11f, color = fg, weight = FontWeight.SemiBold, lineHeight = 15f)
+        Txt(line1, 11f, color = fg, lineHeight = 15f, maxLines = 1)
+        Txt(line2, 11f, color = fg, weight = FontWeight.SemiBold, lineHeight = 15f, maxLines = 1)
     }
 }
 

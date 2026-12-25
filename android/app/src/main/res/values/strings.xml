@@ -368,4 +368,5 @@
     <string name="check_run">Check</string>
     <string name="check_tile_value">%1$d of %2$d</string>
     <string name="traffic_tile_title">Traffic today</string>
+    <string name="battery_warn_short_btn">Turn off</string>
 </resources>

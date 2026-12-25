@@ -1,9 +1,9 @@
 # Checklist: spec value -> implementation (ui/ = app/src/main/java/org/flowseal/tgwsproxy/ui)
 - Palette hexes (dark) -> ui/Theme.kt darkPalette
 - Header h56/pt16, logo 32 r10, name 17, menu 44 r14 -> ui/HomeScreen.kt HomeScreen
-- Orb ring 220-unit, arc 570/616, disc 120 inset 35, icon 48 -> ui/Widgets.kt PowerOrb
-- Pill 5/12 r999 gap8 13/600 -> Widgets.kt StatusPill; states in HomeScreen.kt Hero
-- Title 26/32 Manrope 800, sub 14/20 -> HomeScreen.kt Hero
+- Orb ring 220-unit, arc 570/616, disc 120/190, icon 48/190 -> ui/Widgets.kt PowerOrb (diameter fits the free height)
+- Pill 5/12 r999 gap8 13/600 -> Widgets.kt StatusPill; states in HomeScreen.kt HeroText
+- Title 26/32 Manrope 800, sub 14/20 -> HomeScreen.kt HeroText
 - Stat cards r18 12/14, label 12, icon 14, value 21, spark 18 -> HomeScreen.kt StatCard, Widgets.kt Spark
 - Route card, diagram 68/56x36, bar h3, DC tiles 6/8 11/15 -> HomeScreen.kt RouteCard/DcTile, Widgets.kt TintTile
 - Buttons 52/r16 gap 10, icon buttons 52 r16 -> Buttons.kt PrimaryButton/IconSquareButton; HomeScreen.kt HomeScreen

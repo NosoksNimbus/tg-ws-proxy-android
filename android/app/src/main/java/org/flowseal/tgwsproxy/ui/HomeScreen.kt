@@ -4,6 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,61 +56,104 @@ private fun routeCode(m: String) = when (m) {
 /** Direct routes are drawn green, everything that detours is amber. */
 private fun routeGood(m: String) = m == "ws" || m == "h2"
 
+/**
+ * Home never scrolls. The header and the button row are measured first, so the buttons always have their
+ * space; the cards have fixed content and the power orb takes whatever height is left. Short screens (or a
+ * large font scale) get compact cards: no sparklines, no route diagram, a one-line battery warning.
+ */
 @Composable
 fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenRoute: () -> Unit = {}) {
     val on = vm.runState == RunState.ON
-    TabColumn {
-        // Header: height 56, padding 16 20 0 20; logo tile 32 r10, name Manrope 700 17, menu button 44 r14.
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(top = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(G.cyan),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(painterResource(R.drawable.ic_app_logo), null, tint = G.onAccent, modifier = Modifier.size(18.dp))
+    val batteryWarn = rememberBatteryWarningNeeded()
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+
+    BoxWithConstraints(
+        // 88 = floating bar 64 + its 16 margin + 8 of air.
+        Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 88.dp),
+    ) {
+        // Height in "text units": text grows with the font scale, so the same screen holds less of it.
+        val room = maxHeight / fontScale
+        val compact = room < 545.dp
+        val tiny = room < 400.dp
+        val maxTiles = if (maxWidth < 320.dp) 3 else 4
+        val gap = if (compact) 8.dp else 10.dp
+
+        Column(Modifier.fillMaxSize()) {
+            Header(onOpenMenu, compact)
+
+            Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                // Flexible part: absorbs spare height and any shortage.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val d = minOf(maxHeight - 8.dp, if (compact) 170.dp else 190.dp).coerceAtLeast(0.dp)
+                    PowerOrb(vm.runState, onClick = { vm.toggle() }, diameter = d)
                 }
-                Heading(stringResource(R.string.app_name), 17f)
-            }
-            IconSquareButton(R.drawable.ic_more_horiz, stringResource(R.string.menu), onOpenMenu, size = 44.dp)
-        }
+                HeroText(vm, compact)
 
-        Hero(vm)
+                if (on) {
+                    if (!tiny) {
+                        Row(Modifier.fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            StatCard(R.drawable.ic_arrow_down, G.cyan, stringResource(R.string.stat_down),
+                                vm.downRate ?: stringResource(R.string.speed_idle), vm.history, compact, Modifier.weight(1f))
+                            StatCard(R.drawable.ic_arrow_up, G.violet, stringResource(R.string.stat_up),
+                                vm.upRate ?: stringResource(R.string.speed_idle), vm.upHistory, compact, Modifier.weight(1f))
+                        }
+                    }
+                    RouteCard(vm, onOpenRoute, compact, maxTiles, Modifier.padding(top = gap))
+                } else {
+                    // When height is short, the error text and the battery warning matter more than history.
+                    val error = vm.runState == RunState.ERROR
+                    val showSession = if (compact) !tiny && !error && (!batteryWarn || room >= 520.dp)
+                        else !(error && batteryWarn)
+                    if (showSession) LastSessionCard(vm, compact, Modifier.padding(top = gap))
+                    if (batteryWarn) BatteryWarning(vm, room < 640.dp, Modifier.padding(top = gap))
+                }
+            }
 
-        if (on) {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(R.drawable.ic_arrow_down, G.cyan, stringResource(R.string.stat_down),
-                    vm.downRate ?: stringResource(R.string.speed_idle), vm.history, Modifier.weight(1f))
-                StatCard(R.drawable.ic_arrow_up, G.violet, stringResource(R.string.stat_up),
-                    vm.upRate ?: stringResource(R.string.speed_idle), vm.upHistory, Modifier.weight(1f))
+            val top = if (compact) 8.dp else 12.dp
+            if (on) {
+                Row(Modifier.fillMaxWidth().padding(top = top), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrimaryButton(stringResource(R.string.open_in_telegram), { vm.openInTelegram() }, Modifier.weight(1f))
+                    IconSquareButton(R.drawable.ic_copy, stringResource(R.string.copy_link_desc), { vm.copyLink() })
+                }
+            } else {
+                PrimaryButton(
+                    stringResource(R.string.start_proxy), { vm.toggle() },
+                    Modifier.fillMaxWidth().padding(top = top), enabled = vm.runState != RunState.STARTING)
             }
-            RouteCard(vm, onOpenRoute, Modifier.padding(top = 12.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton(stringResource(R.string.open_in_telegram), { vm.openInTelegram() }, Modifier.weight(1f))
-                IconSquareButton(R.drawable.ic_copy, stringResource(R.string.copy_link_desc), { vm.copyLink() })
-            }
-        } else {
-            LastSessionCard(vm, Modifier.padding(top = 16.dp))
-            BatteryWarning(vm, Modifier.padding(top = 12.dp))
-            PrimaryButton(
-                stringResource(R.string.start_proxy), { vm.toggle() },
-                Modifier.fillMaxWidth().padding(top = 12.dp), enabled = vm.runState != RunState.STARTING)
         }
     }
 }
 
-/** Power orb, status pill, title and subtitle (margin-top 8 / 12 / 8 / 4). */
+/** Logo tile 32 r10, name Manrope 700 17, menu button 44 r14. */
 @Composable
-private fun Hero(vm: MainViewModel) {
+private fun Header(onOpenMenu: () -> Unit, compact: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp).padding(top = if (compact) 4.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(G.cyan),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_app_logo), null, tint = G.onAccent, modifier = Modifier.size(18.dp))
+            }
+            Heading(stringResource(R.string.app_name), 17f)
+        }
+        IconSquareButton(R.drawable.ic_more_horiz, stringResource(R.string.menu), onOpenMenu, size = 44.dp)
+    }
+}
+
+/** Status pill, title and subtitle under the orb. */
+@Composable
+private fun HeroText(vm: MainViewModel, compact: Boolean) {
     val state = vm.runState
     val dcs = vm.dcRoutes.filter { it.method.isNotEmpty() }
     val best = dcs.filter { it.ms > 0 }.minByOrNull { it.ms }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        PowerOrb(state, onClick = { vm.toggle() })
-        Spacer(Modifier.height(12.dp))
+    val subSize = if (compact) 13f else 14f
+    val subLine = if (compact) 18f else 20f
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         when (state) {
             RunState.ON -> StatusPill(stringResource(R.string.state_on), G.okBg, G.okText, G.mint)
             RunState.OFF -> StatusPill(stringResource(R.string.pill_stopped), G.track, G.neutralText, G.textDim)
@@ -119,7 +167,8 @@ private fun Hero(vm: MainViewModel) {
                 RunState.STARTING -> R.string.state_starting
                 RunState.ERROR -> R.string.state_error
             }),
-            26f, Modifier.padding(top = 8.dp), weight = FontWeight.ExtraBold, lineHeight = 32f, align = TextAlign.Center)
+            if (compact) 22f else 26f, Modifier.padding(top = if (compact) 4.dp else 6.dp),
+            weight = FontWeight.ExtraBold, lineHeight = if (compact) 28f else 32f, align = TextAlign.Center)
         val sub = if (state == RunState.ON && best != null) stringResource(
             when (best.method) {
                 "ws" -> R.string.home_via_ws
@@ -128,32 +177,47 @@ private fun Hero(vm: MainViewModel) {
                 else -> R.string.home_via_cf
             }, best.ms, best.dc) else vm.statusHint
         if (sub.isNotEmpty()) {
-            Txt(sub, 14f, Modifier.padding(top = 4.dp).then(if (state == RunState.ON) Modifier else Modifier.padding(horizontal = 20.dp)),
-                G.textDim, lineHeight = 20f, align = TextAlign.Center)
+            Txt(sub, subSize, Modifier.padding(top = 2.dp), G.textDim, lineHeight = subLine,
+                align = TextAlign.Center, maxLines = 2)
         }
         if (state == RunState.ERROR) {
-            Txt(stringResource(R.string.error_hint), 14f, Modifier.padding(top = 4.dp, start = 20.dp, end = 20.dp),
-                G.textDim, lineHeight = 20f, align = TextAlign.Center)
+            Txt(stringResource(R.string.error_hint), subSize, Modifier.padding(top = 2.dp), G.textDim,
+                lineHeight = subLine, align = TextAlign.Center, maxLines = 2)
         }
     }
 }
 
-/** Stat card: radius 18, padding 12/14, label 12 dim + 14dp icon, value Manrope 700 21, sparkline 18dp high. */
+/**
+ * Stat card: radius 18, padding 12/14, label 12 dim + 14dp icon, value Manrope 700 21, sparkline 18dp high.
+ * Compact: one line, icon + value.
+ */
 @Composable
-private fun StatCard(icon: Int, tint: Color, label: String, value: String, history: List<Float>, modifier: Modifier) {
-    GlassCard(modifier, corner = 18.dp, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
-            Txt(label, 12f, color = G.textDim)
+private fun StatCard(
+    icon: Int, tint: Color, label: String, value: String, history: List<Float>, compact: Boolean, modifier: Modifier,
+) {
+    GlassCard(modifier, corner = 18.dp, padding = PaddingValues(horizontal = 14.dp, vertical = if (compact) 8.dp else 12.dp)) {
+        if (compact) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(icon), label, tint = tint, modifier = Modifier.size(14.dp))
+                Txt(value, 16f, weight = FontWeight.Bold, family = ManropeFamily, maxLines = 1)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
+                Txt(label, 12f, color = G.textDim, maxLines = 1)
+            }
+            Txt(value, 21f, Modifier.padding(top = 4.dp), weight = FontWeight.Bold, family = ManropeFamily, maxLines = 1)
+            Spark(history, Modifier.padding(top = 4.dp).fillMaxWidth().height(18.dp), tint)
         }
-        Heading(value, 21f, Modifier.padding(top = 4.dp))
-        Spark(history, Modifier.padding(top = 4.dp).fillMaxWidth().height(18.dp), tint)
     }
 }
 
-/** "Маршрут" card: title row, Telegram -> DC diagram, per-DC tiles. */
+/**
+ * "Маршрут" card: title row, Telegram -> DC diagram, one row of DC tiles (at most [maxTiles], the last
+ * one "+N" when there are more). Compact: the diagram folds into the title row.
+ */
 @Composable
-private fun RouteCard(vm: MainViewModel, onMore: () -> Unit, modifier: Modifier) {
+private fun RouteCard(vm: MainViewModel, onMore: () -> Unit, compact: Boolean, maxTiles: Int, modifier: Modifier) {
     val a = vm.routesActive
     val dcs = vm.dcRoutes.filter { it.method.isNotEmpty() }
     val (method, count) = when {
@@ -167,30 +231,39 @@ private fun RouteCard(vm: MainViewModel, onMore: () -> Unit, modifier: Modifier)
     val best = dcs.filter { it.ms > 0 }.minByOrNull { it.ms } ?: dcs.firstOrNull()
     val good = routeGood(method)
     val label = routeShort(method) + if (count > 0) " · $count" else ""
-    GlassCard(modifier.fillMaxWidth()) {
+    val labelColor = if (good) G.okText else G.warnText
+    val padding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 10.dp else 14.dp)
+    GlassCard(modifier.fillMaxWidth(), padding = padding) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Heading(stringResource(R.string.route_title), 15f)
+            Txt(if (compact) label else "", 12f, Modifier.weight(1f), labelColor, FontWeight.SemiBold, maxLines = 1)
             Txt(stringResource(R.string.route_more), 13f, Modifier.clickableNoRipple(onMore), G.chipText, FontWeight.SemiBold)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            DiagramNode("Telegram", 68)
-            Column(
-                Modifier.weight(1f).padding(horizontal = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Txt(label, 11f, color = if (good) G.okText else G.warnText, weight = FontWeight.SemiBold, maxLines = 1)
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
-                    .background(if (good) G.mint else G.amber))
+        if (!compact) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                DiagramNode("Telegram", 68)
+                Column(
+                    Modifier.weight(1f).padding(horizontal = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Txt(label, 11f, color = labelColor, weight = FontWeight.SemiBold, maxLines = 1)
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
+                        .background(if (good) G.mint else G.amber))
+                }
+                DiagramNode(if (best != null) "DC${best.dc}" else "DC", 56)
             }
-            DiagramNode(if (best != null) "DC${best.dc}" else "DC", 56)
         }
-        dcs.chunked(3).forEachIndexed { row, chunk ->
-            Row(Modifier.fillMaxWidth().padding(top = if (row == 0) 12.dp else 8.dp),
+        if (dcs.isNotEmpty()) {
+            val shown = if (dcs.size <= maxTiles) dcs else dcs.take(maxTiles - 1)
+            Row(Modifier.fillMaxWidth().padding(top = if (compact) 8.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                chunk.forEach { r -> DcTile(r, Modifier.weight(1f)) }
-                repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
+                shown.forEach { r -> DcTile(r, Modifier.weight(1f)) }
+                if (shown.size < dcs.size) {
+                    TintTile("+${dcs.size - shown.size}", "DC", G.raised, G.textDim, Modifier.weight(1f))
+                }
+                repeat(maxOf(0, 3 - dcs.size)) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -204,11 +277,12 @@ private fun DiagramNode(text: String, width: Int) {
     ) { Txt(text, 12f, weight = FontWeight.SemiBold, maxLines = 1) }
 }
 
+/** "DC2 WS" over the latency; four of them fit in one row. */
 @Composable
 private fun DcTile(r: DcRoute, modifier: Modifier) {
     val good = routeGood(r.method)
-    val line2 = routeCode(r.method) + if (r.ms >= 0) " · " + stringResource(R.string.check_ms, r.ms) else ""
-    TintTile("DC${r.dc}", line2, if (good) G.okBg else G.warnBg, if (good) G.okText else G.warnText, modifier)
+    val ms = if (r.ms >= 0) stringResource(R.string.check_ms, r.ms) else "—"
+    TintTile("DC${r.dc} ${routeCode(r.method)}", ms, if (good) G.okBg else G.warnBg, if (good) G.okText else G.warnText, modifier)
 }
 
 private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.then(
@@ -218,11 +292,13 @@ private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.the
 
 /** "Прошлый сеанс": card padding 14/16, tiles flex 1, radius 12, raised fill, padding 7/10, gap 8. */
 @Composable
-private fun LastSessionCard(vm: MainViewModel, modifier: Modifier) {
+private fun LastSessionCard(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
     val s = vm.lastSession
-    GlassCard(modifier.fillMaxWidth()) {
+    val padding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 10.dp else 14.dp)
+    GlassCard(modifier.fillMaxWidth(), padding = padding) {
         Heading(stringResource(R.string.sess_title), 15f)
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SessionTile(stringResource(R.string.sess_len), if (s == null) "—" else fmtDuration(s.durationMs), Modifier.weight(1f))
             SessionTile(stringResource(R.string.sess_traffic), if (s == null) "—" else fmtSize(s.bytes), Modifier.weight(1f))
             SessionTile(stringResource(R.string.sess_errors), if (s == null) "—" else s.errors.toString(), Modifier.weight(1f))
@@ -233,7 +309,7 @@ private fun LastSessionCard(vm: MainViewModel, modifier: Modifier) {
 @Composable
 private fun SessionTile(label: String, value: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(G.raised).padding(horizontal = 10.dp, vertical = 7.dp)) {
-        Txt(label, 11f, color = G.textDim)
+        Txt(label, 11f, color = G.textDim, maxLines = 1)
         Txt(value, 14f, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -256,9 +332,9 @@ private fun fmtSize(b: Long): String = when {
     else -> stringResource(R.string.size_b, b)
 }
 
-/** Amber "Android may stop the proxy" card; only shown while battery optimization still applies. */
+/** True while battery optimization still applies to the app; re-read on every resume. */
 @Composable
-private fun BatteryWarning(vm: MainViewModel, modifier: Modifier) {
+private fun rememberBatteryWarningNeeded(): Boolean {
     val ctx = LocalContext.current
     var ignoring by remember { mutableStateOf(batteryOptimizationIgnored(ctx)) }
     val owner = LocalLifecycleOwner.current
@@ -269,8 +345,26 @@ private fun BatteryWarning(vm: MainViewModel, modifier: Modifier) {
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    if (ignoring) return
-    WarnCard(
-        stringResource(R.string.battery_warn_title), stringResource(R.string.battery_warn_body),
-        stringResource(R.string.battery_warn_btn), { vm.requestIgnoreBattery() }, modifier.fillMaxWidth())
+    return !ignoring
+}
+
+/** Amber "Android may stop the proxy" card; [short] is a single row with the title and the button. */
+@Composable
+private fun BatteryWarning(vm: MainViewModel, short: Boolean, modifier: Modifier) {
+    if (!short) {
+        WarnCard(
+            stringResource(R.string.battery_warn_title), stringResource(R.string.battery_warn_body),
+            stringResource(R.string.battery_warn_btn), { vm.requestIgnoreBattery() }, modifier.fillMaxWidth())
+        return
+    }
+    GlassCard(
+        modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        fill = G.warnBg, borderColor = G.warnBorder,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Txt(stringResource(R.string.battery_warn_title), 13f, Modifier.weight(1f), G.warnTitle,
+                FontWeight.SemiBold, lineHeight = 17f, maxLines = 2)
+            WarnButton(stringResource(R.string.battery_warn_short_btn), { vm.requestIgnoreBattery() })
+        }
+    }
 }
