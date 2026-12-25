@@ -72,7 +72,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Read by [InstallReceiver] to decide whether to post a notification. */
         @Volatile var visible = false
-        const val EXTRA_AUTO_START = "auto_start"
         /** The permission dialog is shown at most once per process. */
         @Volatile private var notifAsked = false
     }
@@ -244,10 +243,6 @@ class MainActivity : ComponentActivity() {
             val wantInstall = intent.getBooleanExtra(ProxyService.EXTRA_INSTALL_UPDATE, false)
             intent.removeExtra(ProxyService.EXTRA_INSTALL_UPDATE)
             if (wantInstall) vm.installPending() else vm.renderUpdate()
-        }
-        if (intent.getBooleanExtra(EXTRA_AUTO_START, false)) {
-            intent.removeExtra(EXTRA_AUTO_START)
-            if (!ProxyService.running) vm.start()
         }
     }
 }

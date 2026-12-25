@@ -3,7 +3,6 @@
     <string name="app_name">TG WS Proxy</string>
 
     <!-- status -->
-    <string name="state_off">Выключено</string>
     <string name="state_on">Работает</string>
     <string name="state_starting">Запуск…</string>
     <string name="state_error">Ошибка</string>
@@ -214,8 +213,6 @@
     <string name="sys_notif_off">Уведомления выключены. Android может остановить прокси в фоне.</string>
     <string name="sys_battery_now_on">Сейчас включена</string>
     <string name="sys_battery_now_off">Сейчас выключена: режим экономии Android не включён</string>
-    <string name="sys_tile_title">Быстрая плитка</string>
-    <string name="sys_tile_text">Включайте прокси из шторки уведомлений одним нажатием. Добавьте плитку «TG Proxy» в быстрые настройки Android.</string>
     <string name="more_log">Журнал</string>
     <string name="more_log_sub">Последние события ядра</string>
     <string name="more_report">Отправить отчёт</string>

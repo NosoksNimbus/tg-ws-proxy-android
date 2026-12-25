@@ -191,7 +191,6 @@ class ProxyService : Service() {
                     resetTrafficBaseline()
                     appliedPool = Settings.effectivePool(this)
                     getSystemService(NotificationManager::class.java).cancel(NOTIF_ALERT)
-                    ProxyTileService.refresh(this)
                 }
             } catch (e: Throwable) {
                 fail(e.message ?: e.toString())
@@ -262,7 +261,6 @@ class ProxyService : Service() {
                 }
                 running = false
             }
-            ProxyTileService.refresh(this)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(stopId)
         }

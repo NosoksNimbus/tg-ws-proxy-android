@@ -3,7 +3,6 @@
     <string name="app_name">TG WS Proxy</string>
 
     <!-- status -->
-    <string name="state_off">Disabled</string>
     <string name="state_on">Connected</string>
     <string name="state_starting">Starting…</string>
     <string name="state_error">Error</string>
@@ -214,8 +213,6 @@
     <string name="sys_notif_off">Notifications are off. Android may stop the proxy in the background.</string>
     <string name="sys_battery_now_on">Right now: on</string>
     <string name="sys_battery_now_off">Currently off: Android battery saver is not on</string>
-    <string name="sys_tile_title">Quick tile</string>
-    <string name="sys_tile_text">Turn the proxy on from the notification shade with one tap. Add the "TG Proxy" tile to Android quick settings.</string>
     <string name="more_log">Log</string>
     <string name="more_log_sub">Latest core events</string>
     <string name="more_report">Send report</string>

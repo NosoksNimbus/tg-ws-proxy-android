@@ -210,12 +210,6 @@ fun SystemScreen(vm: MainViewModel, onBack: () -> Unit) {
                 12f, Modifier.padding(top = 8.dp), G.textDim)
         }
 
-        GapH(12.dp)
-        GlassCard(Modifier.fillMaxWidth()) {
-            Heading(stringResource(R.string.sys_tile_title), 15f)
-            Txt(stringResource(R.string.sys_tile_text), 13f, Modifier.padding(top = 4.dp), G.textDim, lineHeight = 19f)
-        }
-
         // Not in the concept: the two maintenance actions, as plain list rows.
         GapH(12.dp)
         ListCard(Modifier.fillMaxWidth()) {
