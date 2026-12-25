@@ -133,10 +133,12 @@ impl ServerCertVerifier for NoVerify {
     }
 }
 
-// The ring provider is marked deprecated only because it lacks post-quantum key exchange;
-// that is irrelevant for the Telegram/Cloudflare endpoints we talk to.
+// The one place that names the ring provider. rustls 0.23.48+ marks it deprecated (no
+// post-quantum key exchange, irrelevant for the endpoints we talk to) and has no other public
+// way to build it: `ClientConfig::builder()` is deprecated too, and switching to aws-lc-rs
+// would change the handshake on the wire and the Android build.
 #[allow(deprecated)]
-fn provider() -> Arc<CryptoProvider> {
+pub(crate) fn provider() -> Arc<CryptoProvider> {
     static P: OnceLock<Arc<CryptoProvider>> = OnceLock::new();
     P.get_or_init(|| Arc::new(ring::default_provider())).clone()
 }

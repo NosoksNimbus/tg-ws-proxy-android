@@ -50,9 +50,7 @@ fn tls_h2() -> Arc<ClientConfig> {
     C.get_or_init(|| {
         let mut roots = RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        #[allow(deprecated)]
-        let provider = tokio_rustls::rustls::crypto::ring::default_provider();
-        let mut c = ClientConfig::builder_with_provider(Arc::new(provider))
+        let mut c = ClientConfig::builder_with_provider(crate::ws::provider())
             .with_safe_default_protocol_versions()
             .expect("tls versions")
             .with_root_certificates(roots)
