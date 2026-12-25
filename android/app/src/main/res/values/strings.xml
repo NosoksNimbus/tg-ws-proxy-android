@@ -369,4 +369,20 @@
     <string name="check_tile_value">%1$d of %2$d</string>
     <string name="traffic_tile_title">Traffic today</string>
     <string name="battery_warn_short_btn">Turn off</string>
+    <!-- home-screen widget -->
+    <string name="widget_title" translatable="false">WARP</string>
+    <string name="widget_name">WARP switch</string>
+    <string name="widget_desc">Turn WARP on and off from the home screen</string>
+    <string name="widget_button">Turn WARP on or off</string>
+    <string name="widget_off">Off</string>
+    <string name="widget_on">Connected</string>
+    <string name="widget_connecting">Connecting…</string>
+    <string name="widget_wait_mobile">Waiting for mobile data</string>
+    <string name="widget_wait_wifi">Waiting for Wi-Fi</string>
+    <string name="widget_wait_proxy">Waiting for proxy</string>
+    <string name="widget_paused">Paused: another VPN</string>
+    <string name="widget_perm">Allow VPN</string>
+    <string name="widget_noconfig">No config</string>
+    <string name="widget_noapps">No apps</string>
+    <string name="widget_error">Error</string>
 </resources>

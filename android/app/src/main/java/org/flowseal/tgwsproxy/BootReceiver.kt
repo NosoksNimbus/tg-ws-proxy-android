@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 /** Restores the proxy after a reboot or after the app was updated in place. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        WarpWidget.update(context)
         val start = when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED -> Settings.autostart(context)
             Intent.ACTION_MY_PACKAGE_REPLACED ->

@@ -71,6 +71,12 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Read by [InstallReceiver] to decide whether to post a notification. */
         @Volatile var visible = false
+        private const val EXTRA_OPEN_WARP = "open_warp"
+        /** Opens (or returns to) the app on the WARP tab; used by the home-screen widget. */
+        fun warpTabIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
+            .putExtra(EXTRA_OPEN_WARP, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP)
         /** The permission dialog is shown at most once per process. */
         @Volatile private var notifAsked = false
     }
@@ -95,6 +101,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var powerReceiverOn = false
+    private var openWarpRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -131,6 +138,13 @@ class MainActivity : ComponentActivity() {
         // Full-screen overlay: 0 none, 1 More, 2 Log, 3 Advanced, 4 System, 5 WARP states, 6 Check, 7 Traffic, 8 WARP apps
         var overlay by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(overlay) { vm.logVisible = overlay == 2 }
+        LaunchedEffect(openWarpRequested) {
+            if (openWarpRequested) {
+                overlay = 0
+                pager.scrollToPage(1)
+                openWarpRequested = false
+            }
+        }
         val light = !Themes.palette.dark
         LaunchedEffect(light) {
             val bar = if (light) SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb())
@@ -235,6 +249,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent() {
+        if (intent.hasExtra(EXTRA_OPEN_WARP)) {
+            intent.removeExtra(EXTRA_OPEN_WARP)
+            openWarpRequested = true
+        }
         if (intent.hasExtra(ProxyService.EXTRA_INSTALL_UPDATE)) {
             val wantInstall = intent.getBooleanExtra(ProxyService.EXTRA_INSTALL_UPDATE, false)
             intent.removeExtra(ProxyService.EXTRA_INSTALL_UPDATE)

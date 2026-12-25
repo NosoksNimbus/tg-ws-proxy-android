@@ -50,8 +50,14 @@ object WarpManager {
 
     private class Stored(val id: String, val name: String, val text: String)
 
-    var status by mutableStateOf(Status.OFF)
-        private set
+    private val statusState = mutableStateOf(Status.OFF)
+    var status: Status
+        get() = statusState.value
+        private set(v) {
+            if (statusState.value == v) return
+            statusState.value = v
+            appCtx?.let { WarpWidget.update(it) }
+        }
     var lastError by mutableStateOf<String?>(null)
         private set
 
@@ -62,6 +68,13 @@ object WarpManager {
     /** Bumped on every change of the stored configs/selection so the UI re-reads them. */
     var cfgVersion by mutableStateOf(0)
         private set
+
+    /** Bumped on every change of the automatic switches (the UI and the widget both change them). */
+    var switchVersion by mutableStateOf(0)
+        private set
+
+    /** True while the networks are watched, i.e. while ProxyService runs. */
+    val watching: Boolean get() = netCb != null
 
     /** Telegram clients routed through the tunnel (only those that are installed are used). */
     private val TELEGRAM_PACKAGES = listOf(
@@ -150,14 +163,14 @@ object WarpManager {
 
     fun setWifiEnabled(ctx: Context, v: Boolean) {
         prefs(ctx).edit().putBoolean("wifi_enabled", v).apply()
-        refresh(ctx)
+        switchesChanged(ctx)
     }
 
     private fun anyEnabled(ctx: Context): Boolean = enabled(ctx) || wifiEnabled(ctx)
 
     fun setEnabled(ctx: Context, v: Boolean) {
         prefs(ctx).edit().putBoolean("enabled", v).apply()
-        refresh(ctx)
+        switchesChanged(ctx)
     }
 
     /**
@@ -173,7 +186,13 @@ object WarpManager {
             e.putBoolean("wifi_keep", wifiEnabled(ctx)).putBoolean("enabled", false).putBoolean("wifi_enabled", false)
         }
         e.apply()
+        switchesChanged(ctx)
+    }
+
+    private fun switchesChanged(ctx: Context) {
+        switchVersion++
         refresh(ctx)
+        WarpWidget.update(ctx) // the status may be unchanged while the switches are not
     }
 
     // ---- apps in the tunnel -------------------------------------------------------
@@ -431,6 +450,7 @@ object WarpManager {
             }
         }
         refresh(app)
+        WarpWidget.update(app)
     }
 
     fun stop(ctx: Context) {
@@ -453,6 +473,7 @@ object WarpManager {
         down(app)
         cancelConsentNotification(app)
         status = if (!anyEnabled(app)) Status.OFF else Status.WAITING
+        WarpWidget.update(app)
     }
 
     // ---- decision logic -------------------------------------------------------------

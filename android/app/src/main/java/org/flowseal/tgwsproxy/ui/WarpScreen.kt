@@ -33,8 +33,10 @@ fun WarpScreen(
     onOpenCheck: () -> Unit = {}, onOpenTraffic: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
-    var mobile by remember { mutableStateOf(WarpManager.enabled(ctx)) }
-    var wifi by remember { mutableStateOf(WarpManager.wifiEnabled(ctx)) }
+    // Re-read when the switches change outside this screen (home-screen widget).
+    val switches = WarpManager.switchVersion
+    var mobile by remember(switches) { mutableStateOf(WarpManager.enabled(ctx)) }
+    var wifi by remember(switches) { mutableStateOf(WarpManager.wifiEnabled(ctx)) }
     // The last check found no direct way to Telegram: say so in the (off) hero instead of a separate card.
     val suggest = remember(vm.checkHistory) {
         val last = vm.checkHistory.lastOrNull()

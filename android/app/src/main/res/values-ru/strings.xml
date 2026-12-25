@@ -369,4 +369,19 @@
     <string name="check_tile_value">%1$d из %2$d</string>
     <string name="traffic_tile_title">Трафик сегодня</string>
     <string name="battery_warn_short_btn">Отключить</string>
+    <!-- home-screen widget -->
+    <string name="widget_name">Переключатель WARP</string>
+    <string name="widget_desc">Включение и выключение WARP с главного экрана</string>
+    <string name="widget_button">Включить или выключить WARP</string>
+    <string name="widget_off">Выключен</string>
+    <string name="widget_on">Подключён</string>
+    <string name="widget_connecting">Подключение…</string>
+    <string name="widget_wait_mobile">Ждёт мобильную сеть</string>
+    <string name="widget_wait_wifi">Ждёт Wi-Fi</string>
+    <string name="widget_wait_proxy">Ждёт прокси</string>
+    <string name="widget_paused">Пауза: другой VPN</string>
+    <string name="widget_perm">Разрешите VPN</string>
+    <string name="widget_noconfig">Нет конфига</string>
+    <string name="widget_noapps">Нет приложений</string>
+    <string name="widget_error">Ошибка</string>
 </resources>

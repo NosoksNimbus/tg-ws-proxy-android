@@ -12,4 +12,14 @@
     <color name="neon_cyan">#FF4FA3</color>
     <color name="neon_violet">#FF9A3D</color>
 
+    <!-- home-screen widget -->
+    <color name="widget_text">#E8EEF8</color>
+    <color name="widget_dim">#8FA1BC</color>
+    <color name="widget_green">#34D399</color>
+    <color name="widget_amber">#F5B84A</color>
+    <color name="widget_red">#F87171</color>
+    <color name="widget_on_green">#06281B</color>
+    <color name="widget_on_amber">#2A1C03</color>
+    <color name="widget_on_red">#2A0A0A</color>
+
 </resources>
