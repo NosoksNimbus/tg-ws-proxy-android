@@ -427,12 +427,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (pollJob != null) return
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             while (isActive) {
-                var stats: JSONObject? = null
+                var stats: CoreStats? = null
                 var log: String? = null
                 val eng = Engine.peek()
                 if (eng != null) {
                     try {
-                        if (ProxyService.running) stats = JSONObject(eng.stats())
+                        if (ProxyService.running) stats = CoreStats.parse(eng.stats())
                         if (logVisible) {
                             log = trimLog(eng.logs().lines().takeLast(80))
                         }
@@ -475,7 +475,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun applyStats(st: JSONObject?) {
+    private fun applyStats(st: CoreStats?) {
         if (st == null) {
             if (lastT != 0L) { history.clear(); upHistory.clear() }
             lastT = 0L
@@ -494,20 +494,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dcRoutes = emptyList()
             return
         }
-        routesActive = RouteCounts.of(st.optJSONObject("routes_active"))
-        val dcObj = st.optJSONObject("dc_routes")
-        dcRoutes = if (dcObj == null) emptyList() else dcObj.keys().asSequence()
-            .mapNotNull { k ->
-                val n = k.toIntOrNull() ?: return@mapNotNull null
-                val r = dcObj.optJSONObject(k) ?: return@mapNotNull null
-                DcRoute(n, r.optString("method"), r.optInt("ms", -1))
-            }.sortedBy { it.dc }.toList()
+        routesActive = st.routesActive
+        dcRoutes = st.dcRoutes
         val now = System.nanoTime()
-        val down = st.optLong("down")
-        val up = st.optLong("up")
+        val down = st.down
+        val up = st.up
         if (sessionStart == 0L) sessionStart = System.currentTimeMillis()
         sessionBytes = down + up
-        sessionErrors = st.optInt("errors")
+        sessionErrors = st.errors
         if (lastT != 0L) {
             val dt = (now - lastT) / 1e9
             if (dt > 0.2) {
@@ -527,10 +521,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastT = now
         lastDown = down
         lastUp = up
-        poolHits = st.optLong("pool_hits")
-        poolTotal = st.optLong("pool_total")
-        poolReady = st.optInt("pool_ready")
-        poolTarget = st.optInt("pool_target")
+        poolHits = st.poolHits
+        poolTotal = st.poolTotal
+        poolReady = st.poolReady
+        poolTarget = st.poolTarget
     }
 
     private fun fmtRate(bps: Double): String = when {

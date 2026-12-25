@@ -359,9 +359,9 @@ class ProxyService : Service() {
             TrafficStore.pruneDaily(this)
             val eng = Engine.peek()
             if (!running || eng == null) return
-            val st = JSONObject(eng.stats())
-            val d = st.optLong("down")
-            val u = st.optLong("up")
+            val st = CoreStats.parse(eng.stats())
+            val d = st.down
+            val u = st.up
             var addDown = -1L
             var addUp = 0L
             synchronized(trafficLock) {

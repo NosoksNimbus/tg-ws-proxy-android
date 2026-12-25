@@ -161,6 +161,23 @@ mod tests {
         assert_eq!(route_total(Route::H2), t0 + 3);
     }
 
+    /// Every key the Android app reads must be in the stats JSON with the right type. The list
+    /// mirrors android/app/src/main/java/org/flowseal/tgwsproxy/CoreStats.kt (the only parser):
+    /// a missing key would silently read as 0 there, so keep the two in step.
+    #[test]
+    fn keys_read_by_the_app() {
+        note_dc_route(4244, Route::Ws, 7);
+        let v: serde_json::Value = serde_json::from_str(&json()).expect("stats must be valid JSON");
+        for k in ["up", "down", "errors", "pool_hits", "pool_total", "pool_ready", "pool_target"] {
+            assert!(v[k].is_u64(), "{k}");
+        }
+        for r in ["ws", "worker", "cf", "tcp", "h2"] {
+            assert!(v["routes_active"][r].is_u64(), "routes_active.{r}");
+        }
+        assert!(v["dc_routes"]["4244"]["method"].is_string(), "dc_routes.<dc>.method");
+        assert!(v["dc_routes"]["4244"]["ms"].is_i64(), "dc_routes.<dc>.ms");
+    }
+
     #[test]
     fn json_shape() {
         let _g = RouteGuard::new(Route::Worker);

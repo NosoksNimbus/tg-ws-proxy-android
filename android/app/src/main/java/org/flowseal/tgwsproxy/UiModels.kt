@@ -3,7 +3,6 @@ package org.flowseal.tgwsproxy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import org.json.JSONObject
 
 /** Editable settings form. Every field is Compose state so the UI recomposes on change. */
 class FormState {
@@ -36,8 +35,6 @@ class CheckLine(val name: String, val ok: Boolean, val detail: String)
 class RouteCounts(val ws: Int, val worker: Int, val cf: Int, val tcp: Int, val h2: Int) {
     companion object {
         val EMPTY = RouteCounts(0, 0, 0, 0, 0)
-        fun of(o: JSONObject?) = if (o == null) EMPTY else RouteCounts(
-            o.optInt("ws"), o.optInt("worker"), o.optInt("cf"), o.optInt("tcp"), o.optInt("h2"))
     }
 }
 
