@@ -13,7 +13,6 @@
 - Toggle 48x28 knob 22 inset 3 -> Controls.kt GlassToggle
 - Segmented 3 pad r14 h38 r11 -> Controls.kt GlassSegmented
 - List rows/dividers #1E2A44 -> Controls.kt ListRow
-- Share icon button 52x52 r16 icon 22 stroke 2.2 -> HomeScreen.kt (IconSquareButton ic_share, vm.shareLink)
 - Card content-box (border outside padding) -> Cards.kt GlassCard (extra 1dp inset); ListRow divider outside min-height
 - Back header h56 12/20, back 44 r14 icon 22, title 22/800 -> Screens.kt DetailHeader
 - Network badge 4/10 r10, notice card 40 circle/16-22/13-19 -> Widgets.kt/Cards.kt TagBadge/NoticeCard; Screens.kt NetworkScreen

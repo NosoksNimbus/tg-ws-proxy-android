@@ -202,7 +202,6 @@
     <string name="warp_suggest">Попробуйте WARP</string>
     <string name="warp_suggest_open">Открыть</string>
     <string name="menu">Меню</string>
-    <string name="share_link_desc">Поделиться ссылкой</string>
     <string name="copy_link_desc">Скопировать ссылку</string>
     <string name="link_advanced">Расширенные</string>
     <string name="link_advanced_sub">Worker, пул, DC IP</string>
@@ -239,7 +238,7 @@
     <string name="ob_t1">Включите прокси</string>
     <string name="ob_d1">Нажмите большую кнопку на главной. Ядро запустится на 127.0.0.1:1443.</string>
     <string name="ob_t2">Добавьте в Telegram</string>
-    <string name="ob_d2">Нажмите «Добавить в Telegram» или отправьте ссылку на другой телефон.</string>
+    <string name="ob_d2">Нажмите «Добавить в Telegram» или скопируйте ссылку для другого телефона.</string>
     <string name="ob_t3">Разрешите уведомления</string>
     <string name="ob_d3">Нужны, чтобы Android не выключал прокси в фоне.</string>
     <string name="ob_t4">Попробуйте WARP</string>

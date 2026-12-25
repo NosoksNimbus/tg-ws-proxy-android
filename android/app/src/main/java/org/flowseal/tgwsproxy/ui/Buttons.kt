@@ -88,7 +88,7 @@ fun OutlineButton(
 
 /**
  * Square icon button with a border. 44dp: radius 14, fill surface, icon 20 (header menu button).
- * Larger (52dp): radius 16, fill raised, icon 22 (share / copy).
+ * Larger (52dp): radius 16, fill raised, icon 22 (copy).
  */
 @Composable
 fun IconSquareButton(

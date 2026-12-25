@@ -284,18 +284,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    // ============================ share link ==============================================
-
-    /** Saves the form (so the link matches the proxy) and shares the tg://proxy link via ACTION_SEND. */
-    fun shareLink() {
-        if (!saveForm()) return
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, Settings.link(ctx))
-        ctx.startActivity(
-            Intent.createChooser(send, str(R.string.share_link_desc))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
     fun requestIgnoreBattery() {
         val pm = ctx.getSystemService(PowerManager::class.java)
         if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) return

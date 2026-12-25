@@ -85,7 +85,6 @@ fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenNetwork: ()
             RouteCard(vm, onOpenNetwork, Modifier.padding(top = 12.dp))
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton(stringResource(R.string.open_in_telegram), { vm.openInTelegram() }, Modifier.weight(1f))
-                IconSquareButton(R.drawable.ic_share, stringResource(R.string.share_link_desc), { vm.shareLink() })
                 IconSquareButton(R.drawable.ic_copy, stringResource(R.string.copy_link_desc), { vm.copyLink() })
             }
         } else {

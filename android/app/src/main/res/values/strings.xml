@@ -202,7 +202,6 @@
     <string name="warp_suggest">Try WARP</string>
     <string name="warp_suggest_open">Open</string>
     <string name="menu">Menu</string>
-    <string name="share_link_desc">Share link</string>
     <string name="copy_link_desc">Copy link</string>
     <string name="link_advanced">Advanced</string>
     <string name="link_advanced_sub">Worker, pool, DC IPs</string>
@@ -239,7 +238,7 @@
     <string name="ob_t1">Start the proxy</string>
     <string name="ob_d1">Tap the big button on Home. The core starts on 127.0.0.1:1443.</string>
     <string name="ob_t2">Add it to Telegram</string>
-    <string name="ob_d2">Tap "Add to Telegram" or share the link with another phone.</string>
+    <string name="ob_d2">Tap "Add to Telegram", or copy the link for another device.</string>
     <string name="ob_t3">Allow notifications</string>
     <string name="ob_d3">Needed so Android does not stop the proxy in the background.</string>
     <string name="ob_t4">Try WARP</string>
