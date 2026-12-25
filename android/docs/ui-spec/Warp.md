@@ -8,7 +8,7 @@
 | Configs card | margin 12/20/0 r20 padding 12/16/4/16; "Конфиги" 700 15; "Добавить" h36 padding 0 12 r12 #162036 #6CC0FF 13/600 |
 | Config row | padding 10/0 gap 12 divider except last; radio 24 (20 + 2x2 border) r10, border 2 #34D399 + dot 10 / #4A5A7A; title 14/600; state 12 "Активен" #6EE7B7 / "Резерв" dim |
 | Apps card | margin 12/20/0 r20 padding 12/16; "Приложения в туннеле" 700 15 + count 13/600 dim; row margin-top 10 space-between |
-| Avatars | 46 outer (40 + 3 border #121A2B) r20, overlap -10, letter 15/700 |
+| App icons | the real launcher icons, 40, gap 8, as many as fit, then "+N" (the concept draws letter avatars; they remain the fallback) |
 | Pick button | h44 padding 0 16 border r14 #162036 14/600 "Выбрать" |
 | Switch card | margin 12/20/0 r20 padding 4/16; rows min 56 gap 12, divider #1E2A44; toggle 48x28 |
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -330,30 +332,18 @@ private fun loadApps(ctx: Context): List<AppEntry> {
         .sortedBy { it.label.lowercase() }
 }
 
-
-/** Avatar palette from WarpApps.dc.html: fill / letter colour pairs. */
-private val AvatarColors = listOf(
-    Color(0xFF3AA6FF) to Color(0xFF06101F), Color(0xFFA78BFA) to Color(0xFF12082B),
-    Color(0xFFF87171) to Color(0xFF2A0A0A), Color(0xFF34D399) to Color(0xFF06241A),
-    Color(0xFFF5B84A) to Color(0xFF2A1D04), Color(0xFF6CC0FF) to Color(0xFF06101F),
-    Color(0xFFC4B5FD) to Color(0xFF1B1236),
-)
-
-private fun avatarColors(pkg: String) = AvatarColors[(pkg.hashCode() and 0x7fffffff) % AvatarColors.size]
-
 private fun appLabel(ctx: Context, pkg: String): String = try {
     ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
 } catch (_: Exception) {
     pkg
 }
 
-/** Warp.dc.html apps card: padding 12/16; header title + count; avatar stack (46dp incl. 3dp border, overlap 10) + "Выбрать". */
+/** Apps card: padding 12/16; header title + count; a row of the selected apps' icons (40dp, gap 8) + "Выбрать". */
 @Composable
 fun WarpAppsCard(onOpenApps: () -> Unit) {
     val ctx = LocalContext.current
     val v = WarpManager.cfgVersion
     val pkgs = remember(v) { WarpManager.effectivePackages(ctx) }
-    val shown = remember(pkgs) { pkgs.filter { it != ctx.packageName }.take(3).map { it to appLabel(ctx, it) } }
 
     GlassCard(Modifier.fillMaxWidth(), 20.dp, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -362,15 +352,20 @@ fun WarpAppsCard(onOpenApps: () -> Unit) {
             Txt(pkgs.size.toString(), 13f, color = G.textDim, weight = FontWeight.SemiBold)
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-                shown.forEach { (pkg, label) ->
-                    val (bg, fg) = avatarColors(pkg)
-                    Box(
-                        Modifier.size(46.dp).clip(RoundedCornerShape(20.dp)).background(bg)
-                            .border(3.dp, G.surface, RoundedCornerShape(20.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Txt(label.take(1).uppercase(), 15f, color = fg, weight = FontWeight.Bold) }
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // As many icons as fit next to the button; the last slot becomes "+N" when some do not.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val slots = ((maxWidth + 8.dp) / 48.dp).toInt().coerceAtLeast(1)
+                val shown = if (pkgs.size <= slots) pkgs else pkgs.take(slots - 1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    shown.forEach { pkg ->
+                        key(pkg) { AppIcon(pkg, remember(pkg) { appLabel(ctx, pkg) }, 40.dp) }
+                    }
+                    if (shown.size < pkgs.size) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(G.raised), contentAlignment = Alignment.Center) {
+                            Txt("+${pkgs.size - shown.size}", 13f, color = G.chipText, weight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
             OutlineButton(stringResource(R.string.warp_apps_pick), onOpenApps, height = 44.dp, textSize = 14f, hPad = 17.dp)
@@ -451,16 +446,11 @@ fun WarpAppsScreen(onBack: () -> Unit) {
                     LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                         itemsIndexed(list, key = { _, a -> a.pkg }) { i, app ->
                             val checked = app.pkg in sel
-                            val (bg, fg) = avatarColors(app.pkg)
                             ListRow(
                                 app.label, subtitle = app.pkg, subtitleSize = 11f, divider = i != list.lastIndex,
                                 minHeight = 60.dp,
                                 onClick = { sel = if (checked) sel - app.pkg else sel + app.pkg },
-                                leading = {
-                                    Box(Modifier.size(36.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-                                        Txt(app.label.take(1).uppercase(), 15f, color = fg, weight = FontWeight.Bold)
-                                    }
-                                },
+                                leading = { AppIcon(app.pkg, app.label, 36.dp) },
                                 trailing = {
                                     val box = RoundedCornerShape(7.dp)
                                     if (checked) {

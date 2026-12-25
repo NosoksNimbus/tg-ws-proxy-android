@@ -21,7 +21,7 @@
 - Traffic: segmented, totals, split bar 10, chart 320x84 bars, day labels, history rows 10/0 + badge 3/8 -> Screens.kt TrafficScreen/HistoryItem; TrafficStore.days
 - Warp header badge + help 44, status hero r24 + 64 circle + tiles + on/off 52/48 -> ui/WarpScreen.kt; WarpCard.kt WarpHeroCard/StatTile
 - Configs card 12/16/4/16, add 36, radio 24 r10 -> WarpCard.kt WarpConfigsCard
-- Apps card avatars 46 overlap -10, pick 44 -> WarpCard.kt WarpAppsCard
+- Apps card icons 40 gap 8 (+N overflow), pick 44 -> WarpCard.kt WarpAppsCard; real launcher icons -> ui/AppIcon.kt
 - Switch card 4/16 rows 56 -> WarpCard.kt WarpSwitchesCard
 - WarpApps full screen: search 48, chips 40, list rows 60, checkbox 24 r7, done 52 -> WarpCard.kt WarpAppsScreen/PresetChip; MainActivity overlay 8
 - WarpStates items r18 12/14 dot 12 -> SubScreens.kt WarpStatesScreen
