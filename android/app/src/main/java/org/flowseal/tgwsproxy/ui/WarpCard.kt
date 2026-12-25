@@ -49,6 +49,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -64,12 +65,12 @@ private class StatusScheme(
 )
 
 /**
- * Warp.dc.html status card: radius 22, padding 14/16; 48dp circle (shield-check 26, stroke 2.2),
- * title Manrope 800 19/24, sub 13/18; UP adds three tiles (r12, #0B1F19, padding 7/10, label 11, value 14/600).
- * Polls tunnel statistics every 2 s while composed.
+ * Status hero in the Warp.dc.html state colours: radius 24, centred 64dp circle, title Manrope 800 22/28,
+ * sub 13/18; UP adds three tiles (r12, #0B1F19, padding 7/10, label 11, value 14/600); then the main
+ * on/off button. Polls tunnel statistics every 2 s while composed.
  */
 @Composable
-fun WarpStatusCard() {
+fun WarpHeroCard(on: Boolean, proxyOn: Boolean, suggest: Boolean, onToggle: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val st = WarpManager.status
     var stats by remember { mutableStateOf<WarpManager.Stats?>(null) }
@@ -122,28 +123,31 @@ fun WarpStatusCard() {
         WarpManager.Status.UP ->
             if (cfg == null) "" else "\u00AB${cfg.name}\u00BB" + (cfg.endpoint?.let { " \u00B7 $it" } ?: "")
         WarpManager.Status.CONNECTING -> stringResource(R.string.warp_st_connecting)
-        WarpManager.Status.OFF -> stringResource(R.string.warp_st_off)
+        WarpManager.Status.OFF -> stringResource(if (suggest) R.string.warp_suggest_body else R.string.warp_st_off)
         WarpManager.Status.NO_CONFIG -> stringResource(R.string.warp_st_noconfig)
         WarpManager.Status.NO_APPS -> stringResource(R.string.warp_st_noapps)
         WarpManager.Status.NEED_PERMISSION -> stringResource(R.string.warp_st_permission)
-        WarpManager.Status.WAITING -> stringResource(R.string.warp_st_waiting)
+        WarpManager.Status.WAITING ->
+            stringResource(if (proxyOn) R.string.warp_st_waiting else R.string.warp_st_needproxy)
         WarpManager.Status.PAUSED_VPN -> stringResource(R.string.warp_st_paused)
         WarpManager.Status.ERROR -> stringResource(R.string.warp_st_error, WarpManager.lastError ?: "")
     }
 
     GlassCard(
-        Modifier.fillMaxWidth(), 22.dp, PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth(), 24.dp, PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         fill = scheme.fill, borderColor = scheme.border,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(scheme.circle), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(scheme.circle), contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(if (st == WarpManager.Status.UP) R.drawable.ic_shield_check else R.drawable.ic_shield_22),
-                    null, tint = scheme.icon, modifier = Modifier.size(26.dp))
+                    null, tint = scheme.icon, modifier = Modifier.size(34.dp))
             }
-            Column(Modifier.weight(1f)) {
-                Heading(verdict, 19f, color = scheme.title, weight = FontWeight.ExtraBold, lineHeight = 24f)
-                if (sub.isNotEmpty()) Txt(sub, 13f, color = scheme.body, lineHeight = 18f)
+            Heading(
+                verdict, 22f, Modifier.padding(top = 10.dp), color = scheme.title,
+                weight = FontWeight.ExtraBold, lineHeight = 28f, align = TextAlign.Center)
+            if (sub.isNotEmpty()) {
+                Txt(sub, 13f, Modifier.padding(top = 2.dp), scheme.body, lineHeight = 18f, align = TextAlign.Center)
             }
         }
         val s = stats
@@ -161,7 +165,20 @@ fun WarpStatusCard() {
             WarnButton(
                 stringResource(R.string.warp_grant),
                 { WarpManager.vpnPermissionIntent(ctx)?.let { consent.launch(it) } },
-                Modifier.padding(top = 12.dp))
+                Modifier.padding(top = 12.dp).fillMaxWidth())
+        }
+        if (on) {
+            SecondaryButton(
+                stringResource(R.string.warp_turn_off), { onToggle(false) },
+                Modifier.padding(top = 12.dp).fillMaxWidth())
+        } else {
+            PrimaryButton(
+                stringResource(R.string.warp_turn_on),
+                {
+                    onToggle(true)
+                    WarpManager.vpnPermissionIntent(ctx)?.let { consent.launch(it) }
+                },
+                Modifier.padding(top = 12.dp).fillMaxWidth())
         }
     }
 }
@@ -483,10 +500,8 @@ private fun PresetChip(text: String, on: Boolean, onClick: () -> Unit) {
 
 /** Automatic WARP on mobile data / on Wi-Fi. Applies immediately. Card padding 4/16, rows min 56. */
 @Composable
-fun WarpSwitchesCard() {
+fun WarpSwitchesCard(mobile: Boolean, wifi: Boolean, onMobile: (Boolean) -> Unit, onWifi: (Boolean) -> Unit) {
     val ctx = LocalContext.current
-    var enabled by remember { mutableStateOf(WarpManager.enabled(ctx)) }
-    var wifi by remember { mutableStateOf(WarpManager.wifiEnabled(ctx)) }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         WarpManager.refresh(ctx)
@@ -494,10 +509,9 @@ fun WarpSwitchesCard() {
 
     ListCard(Modifier.fillMaxWidth()) {
         GlassSwitchRow(
-            stringResource(R.string.warp_auto), enabled,
+            stringResource(R.string.warp_auto), mobile,
             { v ->
-                enabled = v
-                WarpManager.setEnabled(ctx, v)
+                onMobile(v)
                 if (v) WarpManager.vpnPermissionIntent(ctx)?.let { consent.launch(it) }
             },
             stringResource(R.string.warp_auto_hint), divider = true,
@@ -505,8 +519,7 @@ fun WarpSwitchesCard() {
         GlassSwitchRow(
             stringResource(R.string.warp_wifi), wifi,
             { v ->
-                wifi = v
-                WarpManager.setWifiEnabled(ctx, v)
+                onWifi(v)
                 if (v) WarpManager.vpnPermissionIntent(ctx)?.let { consent.launch(it) }
             },
             stringResource(R.string.warp_wifi_hint),

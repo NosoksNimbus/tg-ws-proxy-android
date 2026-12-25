@@ -11,3 +11,12 @@
 | Avatars | 46 outer (40 + 3 border #121A2B) r20, overlap -10, letter 15/700 |
 | Pick button | h44 padding 0 16 border r14 #162036 14/600 "Выбрать" |
 | Switch card | margin 12/20/0 r20 padding 4/16; rows min 56 gap 12, divider #1E2A44; toggle 48x28 |
+
+## Merged WARP tab (replaces the concept's "Сеть" tab, on request)
+The bottom bar has three items: Главная, WARP, Настройки. Network.dc.html is not a screen of its own.
+Order, 12 between cards:
+1. Header "WARP" + network badge (mobile #1E1636/#C4B5FD, Wi-Fi #10243F/#9AD2FF) + help button.
+2. Status hero: state colours of the status card above, r24, padding 16, centred 64 circle, title 22/28, sub 13/18, tiles when up, then the main button: "Включить WARP" (primary) / "Выключить WARP" (secondary). It sets both switches below (Wi-Fi only if the phone is on Wi-Fi or it was on before). A bad last check is mentioned in the hero's sub line; there is no separate suggestion card.
+3. Configs card. 4. Apps card. 5. Switch card.
+6. "Связь" (16 above): title Manrope 700 15; route line (8dp dot + 13/18, optional 12 dim body); two equal-height tiles r20 padding 12, gap 8: connection check ("2 из 3", time, button "Проверить" h40; tap opens Check) and traffic today (week total below; tap opens Traffic).
+Home "Подробнее" opens the Check screen.

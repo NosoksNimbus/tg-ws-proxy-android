@@ -56,7 +56,7 @@ fun WarnButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
     ) { Txt(text, 14f, color = G.warnOn, weight = FontWeight.SemiBold) }
 }
 
-/** Accent button (Network "Открыть" 44/14/16, Check "Открыть WARP" 48/14, Done 52/16): text #06101F Inter 600. */
+/** Accent button (Check "Открыть WARP" 48/14, Done 52/16): text #06101F Inter 600. */
 @Composable
 fun AccentButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,

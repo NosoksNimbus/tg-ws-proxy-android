@@ -15,12 +15,11 @@
 - List rows/dividers #1E2A44 -> Controls.kt ListRow
 - Card content-box (border outside padding) -> Cards.kt GlassCard (extra 1dp inset); ListRow divider outside min-height
 - Back header h56 12/20, back 44 r14 icon 22, title 22/800 -> Screens.kt DetailHeader
-- Network badge 4/10 r10, notice card 40 circle/16-22/13-19 -> Widgets.kt/Cards.kt TagBadge/NoticeCard; Screens.kt NetworkScreen
-- Link rows min64 tile 40 r12 icon 20 + chevron -> Screens.kt NetworkScreen (ListRow leading/trailing)
-- WARP suggestion card #101E36/#2A5A94, button 44 -> Cards.kt/Buttons.kt InfoCard/AccentButton; Screens.kt NetworkScreen
+- Network badge 4/10 r10 (WARP header), check verdict notice 40 circle/16-22/13-19 -> ui/LinkSection.kt NetworkBadge; Cards.kt NoticeCard
+- "Связь" section (route line, check and traffic tiles r20 pad 12, value 21, button 40) -> ui/LinkSection.kt
 - Check: again button 40, route rows 28 circle, WARP card 48 button -> Screens.kt CheckScreen; Buttons.kt OutlineButton
 - Traffic: segmented, totals, split bar 10, chart 320x84 bars, day labels, history rows 10/0 + badge 3/8 -> Screens.kt TrafficScreen/HistoryItem; TrafficStore.days
-- Warp header help 44, status card r22 + 48 circle + tiles -> WarpScreen.kt; WarpCard.kt WarpStatusCard/StatTile
+- Warp header badge + help 44, status hero r24 + 64 circle + tiles + on/off 52/48 -> ui/WarpScreen.kt; WarpCard.kt WarpHeroCard/StatTile
 - Configs card 12/16/4/16, add 36, radio 24 r10 -> WarpCard.kt WarpConfigsCard
 - Apps card avatars 46 overlap -10, pick 44 -> WarpCard.kt WarpAppsCard
 - Switch card 4/16 rows 56 -> WarpCard.kt WarpSwitchesCard

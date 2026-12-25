@@ -45,9 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.flowseal.tgwsproxy.CheckRun
 import org.flowseal.tgwsproxy.MainViewModel
-import org.flowseal.tgwsproxy.Net
 import org.flowseal.tgwsproxy.R
-import org.flowseal.tgwsproxy.RunState
 import org.flowseal.tgwsproxy.TrafficStore
 import org.flowseal.tgwsproxy.WarpManager
 
@@ -96,113 +94,6 @@ fun DetailHeader(
         }
         Heading(title, titleSize, Modifier.weight(1f), weight = FontWeight.ExtraBold)
         if (trailing != null) trailing()
-    }
-}
-
-/** 40x40 r12 raised tile with a 20dp icon (Network link rows). */
-@Composable
-private fun IconTile(icon: Int, tint: Color) {
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(G.raised), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(20.dp))
-    }
-}
-
-// ================================= Network ==================================================
-
-@Composable
-fun NetworkScreen(vm: MainViewModel, onOpenWarp: () -> Unit, onOpenCheck: () -> Unit, onOpenTraffic: () -> Unit) {
-    val ctx = LocalContext.current
-    val net = remember(vm.runState, vm.routesActive, vm.vpnActive) { Net.current(ctx) }
-    val netName = stringResource(when (net) {
-        Net.WIFI -> R.string.traffic_wifi
-        Net.MOBILE -> R.string.traffic_mobile
-        else -> R.string.net_other
-    }) + if (vm.vpnActive) " + VPN" else ""
-    val badgeBg = when (net) { Net.WIFI -> G.wifiBg; Net.MOBILE -> G.mobBg; else -> G.raised }
-    val badgeFg = when (net) { Net.WIFI -> G.wifiFg; Net.MOBILE -> G.mobFg; else -> G.textDim }
-
-    // Current route, in plain words: live counters first, then the last known per-DC route.
-    val a = vm.routesActive
-    val method = when {
-        a.ws > 0 -> "ws"
-        a.worker > 0 -> "worker"
-        a.cf > 0 -> "cf"
-        a.tcp > 0 -> "tcp"
-        a.h2 > 0 -> "h2"
-        else -> vm.dcRoutes.firstOrNull { it.method.isNotEmpty() }?.method ?: ""
-    }
-    val title: String
-    var body: String? = null
-    val tone: NoticeTone
-    when (vm.runState) {
-        RunState.OFF -> { title = stringResource(R.string.net_sum_off); tone = NoticeTone.NEUTRAL }
-        RunState.STARTING -> { title = stringResource(R.string.state_starting); tone = NoticeTone.NEUTRAL }
-        RunState.ERROR -> { title = stringResource(R.string.state_error); tone = NoticeTone.WARN }
-        RunState.ON -> when (method) {
-            "ws" -> { title = stringResource(R.string.net_sum_ws); tone = NoticeTone.OK }
-            "worker", "cf" -> {
-                title = stringResource(R.string.net_cf_title); body = stringResource(R.string.net_cf_body)
-                tone = NoticeTone.WARN
-            }
-            "tcp" -> { title = stringResource(R.string.route_sum_tcp); tone = NoticeTone.WARN }
-            "h2" -> { title = stringResource(R.string.route_sum_h2); tone = NoticeTone.WARN }
-            else -> { title = stringResource(R.string.net_sum_idle); tone = NoticeTone.NEUTRAL }
-        }
-    }
-
-    val last = vm.checkHistory.lastOrNull()
-    val checkSub = if (last == null) stringResource(R.string.check_row_never) else {
-        val fmt = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
-        val fmtDay = remember { java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()) }
-        val whenText = if (DateUtils.isToday(last.time)) {
-            stringResource(R.string.check_row_today, fmt.format(java.util.Date(last.time)))
-        } else {
-            fmtDay.format(java.util.Date(last.time))
-        }
-        stringResource(R.string.check_row_sub, last.reachable, 3, whenText)
-    }
-    val week = remember(vm.totalsVersion) { TrafficStore.week(ctx) }
-    val trafficSub = stringResource(
-        R.string.traffic_row_sub, fmtBytes(ctx, week.mobDown + week.mobUp + week.wifiDown + week.wifiUp))
-
-    val suggestWarp = remember(vm.checkHistory) {
-        val l = vm.checkHistory.lastOrNull()
-        l != null && !WarpManager.enabled(ctx) &&
-            ((l.ws == null && l.tcp == null) || (l.reachable < 3 && !WarpManager.hasConfig(ctx)))
-    }
-
-    TabColumn {
-        ScreenHeader(stringResource(R.string.tab_network), trailing = { TagBadge(netName, badgeBg, badgeFg) })
-
-        GapH(12.dp)
-        NoticeCard(title, body, tone, Modifier.fillMaxWidth())
-
-        GapH(12.dp)
-        ListCard(Modifier.fillMaxWidth(), verticalPadding = 2.dp) {
-            ListRow(
-                stringResource(R.string.sec_check), subtitle = checkSub, minHeight = 64.dp, onClick = onOpenCheck,
-                leading = { IconTile(R.drawable.ic_pulse, G.chipText) }, trailing = { ChevronIcon() })
-            ListRow(
-                stringResource(R.string.net_row_traffic), subtitle = trafficSub, divider = false, minHeight = 64.dp,
-                onClick = onOpenTraffic,
-                leading = { IconTile(R.drawable.ic_bars, G.violet) }, trailing = { ChevronIcon() })
-        }
-
-        if (suggestWarp) {
-            GapH(12.dp)
-            InfoCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Heading(stringResource(R.string.warp_suggest), 15f, color = G.mono)
-                        Txt(stringResource(R.string.warp_suggest_body), 12f, Modifier.padding(top = 2.dp),
-                            G.neutralText, lineHeight = 17f)
-                    }
-                    AccentButton(
-                        stringResource(R.string.warp_suggest_open), onOpenWarp,
-                        height = 44.dp, textSize = 14f, horizontalPadding = 16.dp)
-                }
-            }
-        }
     }
 }
 

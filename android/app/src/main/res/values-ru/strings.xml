@@ -76,7 +76,6 @@
 
     <!-- tabs -->
     <string name="tab_home">Главная</string>
-    <string name="tab_network">Сеть</string>
     <string name="tab_settings">Настройки</string>
     <string name="tab_warp">WARP</string>
     <string name="tab_more">Ещё</string>
@@ -135,9 +134,9 @@
     <string name="net_other">Другая</string>
     <string name="warp_auto">Включать в мобильной сети</string>
     <string name="warp_auto_hint">Автоматически, пока работает прокси</string>
-    <string name="warp_st_off">WARP выключен.</string>
+    <string name="warp_st_off">Туннель для выбранных приложений.</string>
     <string name="warp_st_noconfig">Конфига пока нет: скачайте файл AmneziaWG (.conf) и выберите его кнопкой.</string>
-    <string name="warp_st_permission">Android просит разрешение на создание VPN. Переключите тумблер ещё раз и разрешите.</string>
+    <string name="warp_st_permission">Android просит разрешение на создание VPN. Нажмите «Разрешить VPN».</string>
     <string name="warp_st_waiting">Жду мобильную сеть (на Wi-Fi WARP выключен).</string>
     <string name="warp_st_connecting">Подключаю WARP…</string>
     <string name="warp_st_error">Ошибка WARP: %1$s</string>
@@ -187,19 +186,15 @@
     <string name="battery_mode_auto">Авто</string>
     <string name="battery_mode_on">Вкл</string>
     <string name="battery_mode_off">Выкл</string>
-    <string name="error_hint">Не подключается? Откройте вкладку «Сеть» → «Проверить связь».</string>
+    <string name="error_hint">Не подключается? Откройте вкладку WARP → «Проверка связи».</string>
     <string name="power_toggle">Включить или выключить прокси</string>
     <string name="back">Назад</string>
     <string name="net_sum_off">Прокси выключен</string>
     <string name="net_sum_ws">Напрямую по WebSocket</string>
     <string name="net_sum_idle">Прокси включён, активных соединений нет</string>
-    <string name="net_row_traffic">Трафик и история</string>
     <string name="check_row_never">Ещё не проверялось</string>
-    <string name="check_row_sub">%1$d из %2$d путей · %3$s</string>
     <string name="check_row_today">сегодня %1$s</string>
     <string name="traffic_row_sub">%1$s за 7 дней</string>
-    <string name="warp_suggest">Попробуйте WARP</string>
-    <string name="warp_suggest_open">Открыть</string>
     <string name="menu">Меню</string>
     <string name="copy_link_desc">Скопировать ссылку</string>
     <string name="link_advanced">Расширенные</string>
@@ -271,7 +266,7 @@
     <string name="battery_warn_body">Оптимизация батареи закрывает фоновые службы. Отключите её для этого приложения.</string>
     <string name="battery_warn_btn">Отключить оптимизацию</string>
     <string name="start_proxy">Запустить прокси</string>
-    <!-- concept artboards: Network / Check / Traffic / Warp / WarpApps / WarpStates -->
+    <!-- concept artboards: Check / Traffic / Warp / WarpApps / WarpStates -->
     <string name="net_cf_title">Идём через Cloudflare</string>
     <string name="net_cf_body">Прямой путь закрыт. Работает, но медленнее.</string>
     <string name="warp_suggest_body">Обойдёт блокировку и вернёт прямой путь</string>
@@ -365,4 +360,12 @@
     <string name="crash_title">Приложение вылетело</string>
     <string name="crash_copy">Копировать</string>
     <string name="crash_close">Закрыть</string>
+    <!-- merged WARP tab -->
+    <string name="warp_turn_on">Включить WARP</string>
+    <string name="warp_turn_off">Выключить WARP</string>
+    <string name="warp_st_needproxy">Включится, когда заработает прокси.</string>
+    <string name="link_section">Связь</string>
+    <string name="check_run">Проверить</string>
+    <string name="check_tile_value">%1$d из %2$d</string>
+    <string name="traffic_tile_title">Трафик сегодня</string>
 </resources>

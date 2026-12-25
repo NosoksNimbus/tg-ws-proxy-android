@@ -96,25 +96,24 @@ fun WarnCard(title: String, body: String, buttonText: String, onClick: () -> Uni
     }
 }
 
-enum class NoticeTone { WARN, OK, NEUTRAL }
+enum class NoticeTone { WARN, OK }
 
 /**
- * Notice card (Network summary, Check verdict): radius 20, padding 14/16, gap 12, 40dp round icon
+ * Notice card (Check verdict): radius 20, padding 14/16, gap 12, 40dp round icon
  * (WARN: fill #F5B84A, icon #2A1D04 stroke 2.4; OK: fill #34D399, icon #06241A). Title Manrope 700
  * 16/22, body 13/19 (margin-top 2). WARN card #2E2410 / #5A4417 / #FBD38D / #E5C98E;
- * OK card #0F2A22 / #1D5A44 / #A7F3D0 / #8FD0B5. NEUTRAL is not in the concept (surface card).
+ * OK card #0F2A22 / #1D5A44 / #A7F3D0 / #8FD0B5.
  */
 @Composable
 fun NoticeCard(title: String, body: String?, tone: NoticeTone, modifier: Modifier = Modifier) {
-    val fill = when (tone) { NoticeTone.WARN -> G.warnBg; NoticeTone.OK -> G.okBg; NoticeTone.NEUTRAL -> G.surface }
-    val line = when (tone) { NoticeTone.WARN -> G.warnBorder; NoticeTone.OK -> G.okBorder; NoticeTone.NEUTRAL -> G.border }
-    val circle = when (tone) { NoticeTone.WARN -> G.amber; NoticeTone.OK -> G.mint; NoticeTone.NEUTRAL -> G.track }
-    val iconTint = when (tone) { NoticeTone.WARN -> G.warnOn; NoticeTone.OK -> G.knobOn; NoticeTone.NEUTRAL -> G.neutralText }
-    val icon = when (tone) {
-        NoticeTone.WARN -> R.drawable.ic_warning; NoticeTone.OK -> R.drawable.ic_check_24; NoticeTone.NEUTRAL -> R.drawable.ic_pulse
-    }
-    val titleColor = when (tone) { NoticeTone.WARN -> G.warnTitle; NoticeTone.OK -> G.okTitle; NoticeTone.NEUTRAL -> G.text }
-    val bodyColor = when (tone) { NoticeTone.WARN -> G.warnBody; NoticeTone.OK -> G.okBody; NoticeTone.NEUTRAL -> G.textDim }
+    val ok = tone == NoticeTone.OK
+    val fill = if (ok) G.okBg else G.warnBg
+    val line = if (ok) G.okBorder else G.warnBorder
+    val circle = if (ok) G.mint else G.amber
+    val iconTint = if (ok) G.knobOn else G.warnOn
+    val icon = if (ok) R.drawable.ic_check_24 else R.drawable.ic_warning
+    val titleColor = if (ok) G.okTitle else G.warnTitle
+    val bodyColor = if (ok) G.okBody else G.warnBody
     GlassCard(modifier, 20.dp, fill = fill, borderColor = line) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(circle), contentAlignment = Alignment.Center) {

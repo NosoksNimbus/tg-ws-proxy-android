@@ -63,7 +63,6 @@ import org.flowseal.tgwsproxy.ui.GlassBackground
 import org.flowseal.tgwsproxy.ui.GlassNav
 import org.flowseal.tgwsproxy.ui.HomeScreen
 import org.flowseal.tgwsproxy.ui.NavItem
-import org.flowseal.tgwsproxy.ui.NetworkScreen
 import org.flowseal.tgwsproxy.ui.SettingsScreen
 import org.flowseal.tgwsproxy.ui.WarpScreen
 
@@ -126,7 +125,7 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun App() {
-        val pager = rememberPagerState { 4 }
+        val pager = rememberPagerState { 3 }
         val scope = rememberCoroutineScope()
         var showHelp by rememberSaveable { mutableStateOf(!Settings.onboardingDone(this@MainActivity)) }
         // Full-screen overlay: 0 none, 1 More, 2 Log, 3 Advanced, 4 System, 5 WARP states, 6 Check, 7 Traffic, 8 WARP apps
@@ -150,7 +149,6 @@ class MainActivity : ComponentActivity() {
 
         val items = listOf(
             NavItem(stringResource(R.string.tab_home), R.drawable.ic_nav_home),
-            NavItem(stringResource(R.string.tab_network), R.drawable.ic_nav_network),
             NavItem(stringResource(R.string.tab_warp), R.drawable.ic_nav_warp),
             NavItem(stringResource(R.string.tab_settings), R.drawable.ic_nav_settings),
         )
@@ -164,11 +162,9 @@ class MainActivity : ComponentActivity() {
             ) { page ->
                 Box(Modifier.fillMaxSize()) {
                     when (page) {
-                        0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 },
-                            onOpenNetwork = { scope.launch { pager.animateScrollToPage(1) } })
-                        1 -> NetworkScreen(vm, onOpenWarp = { scope.launch { pager.animateScrollToPage(2) } },
+                        0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 }, onOpenRoute = { overlay = 6 })
+                        1 -> WarpScreen(vm, onOpenStates = { overlay = 5 }, onOpenApps = { overlay = 8 },
                             onOpenCheck = { overlay = 6 }, onOpenTraffic = { overlay = 7 })
-                        2 -> WarpScreen(vm, onOpenStates = { overlay = 5 }, onOpenApps = { overlay = 8 })
                         else -> SettingsScreen(vm,
                             onOpenAdvanced = { overlay = 3 }, onOpenSystem = { overlay = 4 })
                     }
@@ -193,7 +189,7 @@ class MainActivity : ComponentActivity() {
                         4 -> SystemScreen(vm, onBack = { overlay = 0 })
                         5 -> WarpStatesScreen(onBack = { overlay = 0 })
                         6 -> CheckScreen(vm, onBack = { overlay = 0 },
-                            onOpenWarp = { overlay = 0; scope.launch { pager.animateScrollToPage(2) } })
+                            onOpenWarp = { overlay = 0; scope.launch { pager.animateScrollToPage(1) } })
                         7 -> TrafficScreen(vm, onBack = { overlay = 0 })
                         else -> WarpAppsScreen(onBack = { overlay = 0 })
                     }

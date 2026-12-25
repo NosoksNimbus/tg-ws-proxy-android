@@ -9,4 +9,4 @@
 - `StatusPill(text,bg,fg,dot)`, `TintTile(line1,line2,bg,fg)`, `Dot(color)`.
 - `PowerOrb(state,onClick)`, `Spark(values,modifier,color)`, `GlassNav(items,position,onSelect)` (caller: start/end/bottom 16).
 - Palette extras on `G`: divider, toggleOff, knobOn, knobOff, track, okBg/okText, warnBg/warnText/warnBorder/warnTitle/warnBody/warnOn, dangerText, neutralText, mono.
-- Icons (res/drawable, stroke from concept SVG): ic_app_logo, ic_more_horiz, ic_power, ic_arrow_down/up, ic_copy, ic_nav_* (home, network, warp, settings), ic_chevron_right.
+- Icons (res/drawable, stroke from concept SVG): ic_app_logo, ic_more_horiz, ic_power, ic_arrow_down/up, ic_copy, ic_nav_* (home, warp, settings), ic_chevron_right.

@@ -160,6 +160,22 @@ object WarpManager {
         refresh(ctx)
     }
 
+    /**
+     * The hero button: both automatic modes at once. Turning on enables the mobile mode, plus Wi-Fi when
+     * the phone is on Wi-Fi now or the Wi-Fi switch was on before the last "off".
+     */
+    fun setMaster(ctx: Context, on: Boolean, onWifiNow: Boolean) {
+        val p = prefs(ctx)
+        val e = p.edit()
+        if (on) {
+            e.putBoolean("enabled", true).putBoolean("wifi_enabled", onWifiNow || p.getBoolean("wifi_keep", false))
+        } else {
+            e.putBoolean("wifi_keep", wifiEnabled(ctx)).putBoolean("enabled", false).putBoolean("wifi_enabled", false)
+        }
+        e.apply()
+        refresh(ctx)
+    }
+
     // ---- apps in the tunnel -------------------------------------------------------
 
     fun telegramPackages(): List<String> = TELEGRAM_PACKAGES

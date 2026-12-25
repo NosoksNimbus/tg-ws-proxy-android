@@ -52,7 +52,7 @@ private fun routeCode(m: String) = when (m) {
 private fun routeGood(m: String) = m == "ws" || m == "h2"
 
 @Composable
-fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenNetwork: () -> Unit = {}) {
+fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenRoute: () -> Unit = {}) {
     val on = vm.runState == RunState.ON
     TabColumn {
         // Header: height 56, padding 16 20 0 20; logo tile 32 r10, name Manrope 700 17, menu button 44 r14.
@@ -82,7 +82,7 @@ fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenNetwork: ()
                 StatCard(R.drawable.ic_arrow_up, G.violet, stringResource(R.string.stat_up),
                     vm.upRate ?: stringResource(R.string.speed_idle), vm.upHistory, Modifier.weight(1f))
             }
-            RouteCard(vm, onOpenNetwork, Modifier.padding(top = 12.dp))
+            RouteCard(vm, onOpenRoute, Modifier.padding(top = 12.dp))
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton(stringResource(R.string.open_in_telegram), { vm.openInTelegram() }, Modifier.weight(1f))
                 IconSquareButton(R.drawable.ic_copy, stringResource(R.string.copy_link_desc), { vm.copyLink() })
