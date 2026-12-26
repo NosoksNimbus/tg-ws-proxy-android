@@ -1,5 +1,7 @@
 package org.flowseal.tgwsproxy.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -67,12 +69,16 @@ fun TagBadge(
  */
 @Composable
 fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier, diameter: Dp = 190.dp) {
-    val accent = when (state) {
+    val accent by animateColorAsState(when (state) {
         RunState.ON -> G.mint
         RunState.STARTING -> G.cyan
         RunState.ERROR -> G.pink
         RunState.OFF -> G.textDim
-    }
+    }, motion(350), label = "accent")
+    // the arc grows from nothing when the proxy starts and unwinds when it stops
+    val sweep by animateFloatAsState(
+        if (state == RunState.OFF) 0f else 360f * 570f / 616f, motion(600), label = "sweep")
+    val source = remember { MutableInteractionSource() }
     val track = G.track
     val saving = PowerSave.active
     val inf = if (saving || state != RunState.STARTING) null else rememberInfiniteTransition(label = "orb")
@@ -80,8 +86,8 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
         0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "rot"))
 
     Box(
-        modifier.size(diameter).clickable(
-            interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        modifier.size(diameter).pressScale(source, 0.95f)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -90,10 +96,10 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
             val r = 98f * s
             val sw = 10f * s
             drawCircle(track, radius = r, center = c, style = Stroke(width = sw))
-            if (state != RunState.OFF) {
+            if (sweep > 0f) {
                 rotate(if (state == RunState.STARTING) rot else 0f, pivot = c) {
                     drawArc(
-                        color = accent, startAngle = -90f, sweepAngle = 360f * 570f / 616f, useCenter = false,
+                        color = accent, startAngle = -90f, sweepAngle = sweep, useCenter = false,
                         topLeft = Offset(c.x - r, c.y - r), size = Size(2f * r, 2f * r),
                         style = Stroke(width = sw, cap = StrokeCap.Round))
                 }
@@ -152,10 +158,12 @@ fun GlassNav(items: List<NavItem>, position: Float, onSelect: (Int) -> Unit, mod
     ) {
         items.forEachIndexed { i, item ->
             val on = i == selected
-            val tint = if (on) G.chipText else G.textDim
+            val tint by animateColorAsState(if (on) G.chipText else G.textDim, motion(), label = "tint")
+            val chip by animateColorAsState(
+                if (on) G.chipBg else G.chipBg.copy(alpha = 0f), motion(), label = "chip")
             Column(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp))
-                    .background(if (on) G.chipBg else Color.Transparent)
+                    .background(chip)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null) { onSelect(i) },

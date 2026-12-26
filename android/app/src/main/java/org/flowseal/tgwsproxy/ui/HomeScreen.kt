@@ -1,5 +1,6 @@
 package org.flowseal.tgwsproxy.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -102,17 +103,17 @@ fun HomeScreen(
 
                 if (on) {
                     if (!tiny) {
-                        Row(Modifier.fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.appear().fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             StatCard(R.drawable.ic_arrow_down, G.cyan, stringResource(R.string.stat_down),
                                 vm.downRate ?: stringResource(R.string.speed_idle), vm.history, compact, Modifier.weight(1f))
                             StatCard(R.drawable.ic_arrow_up, G.violet, stringResource(R.string.stat_up),
                                 vm.upRate ?: stringResource(R.string.speed_idle), vm.upHistory, compact, Modifier.weight(1f))
                         }
                     }
-                    RouteCard(vm, onOpenRoute, compact, maxTiles, Modifier.padding(top = gap))
-                    if (room >= 680.dp) WarpRow(vm, onOpenWarp, Modifier.padding(top = gap))
+                    RouteCard(vm, onOpenRoute, compact, maxTiles, Modifier.appear(60).padding(top = gap))
+                    if (room >= 680.dp) WarpRow(vm, onOpenWarp, Modifier.appear(120).padding(top = gap))
                 } else {
-                    if (!tiny) WarpRow(vm, onOpenWarp, Modifier.padding(top = gap))
+                    if (!tiny) WarpRow(vm, onOpenWarp, Modifier.appear().padding(top = gap))
                     // When height is short, the error text and the battery warning matter more than history.
                     val error = vm.runState == RunState.ERROR
                     // the WARP row takes about 70dp, so short screens give up the history first
@@ -121,7 +122,7 @@ fun HomeScreen(
                         batteryWarn -> 660.dp
                         else -> 560.dp
                     }
-                    if (showSession) LastSessionCard(vm, compact, Modifier.padding(top = gap))
+                    if (showSession) LastSessionCard(vm, compact, Modifier.appear(60).padding(top = gap))
                     if (batteryWarn) BatteryWarning(vm, room < 720.dp, Modifier.padding(top = gap))
                 }
             }
@@ -171,21 +172,25 @@ private fun HeroText(vm: MainViewModel, compact: Boolean) {
     val subSize = if (compact) 13f else 14f
     val subLine = if (compact) 18f else 20f
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        when (state) {
-            RunState.ON -> StatusPill(stringResource(R.string.state_on), G.okBg, G.okText, G.mint)
-            RunState.OFF -> StatusPill(stringResource(R.string.pill_stopped), G.track, G.neutralText, G.textDim)
-            RunState.STARTING -> StatusPill(stringResource(R.string.state_starting), G.chipBg, G.chipText, G.cyan)
-            RunState.ERROR -> StatusPill(stringResource(R.string.state_error), G.pink.copy(alpha = 0.16f), G.dangerText, G.pink)
+        Crossfade(state, animationSpec = motion(250), label = "hero") { shown ->
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                when (shown) {
+                    RunState.ON -> StatusPill(stringResource(R.string.state_on), G.okBg, G.okText, G.mint)
+                    RunState.OFF -> StatusPill(stringResource(R.string.pill_stopped), G.track, G.neutralText, G.textDim)
+                    RunState.STARTING -> StatusPill(stringResource(R.string.state_starting), G.chipBg, G.chipText, G.cyan)
+                    RunState.ERROR -> StatusPill(stringResource(R.string.state_error), G.pink.copy(alpha = 0.16f), G.dangerText, G.pink)
+                }
+                Heading(
+                    stringResource(when (shown) {
+                        RunState.ON -> R.string.home_title_on
+                        RunState.OFF -> R.string.home_title_off
+                        RunState.STARTING -> R.string.state_starting
+                        RunState.ERROR -> R.string.state_error
+                    }),
+                    if (compact) 22f else 26f, Modifier.padding(top = if (compact) 4.dp else 6.dp),
+                    weight = FontWeight.ExtraBold, lineHeight = if (compact) 28f else 32f, align = TextAlign.Center)
+            }
         }
-        Heading(
-            stringResource(when (state) {
-                RunState.ON -> R.string.home_title_on
-                RunState.OFF -> R.string.home_title_off
-                RunState.STARTING -> R.string.state_starting
-                RunState.ERROR -> R.string.state_error
-            }),
-            if (compact) 22f else 26f, Modifier.padding(top = if (compact) 4.dp else 6.dp),
-            weight = FontWeight.ExtraBold, lineHeight = if (compact) 28f else 32f, align = TextAlign.Center)
         val sub = if (state == RunState.ON && best != null) stringResource(
             when (best.method) {
                 "ws" -> R.string.home_via_ws

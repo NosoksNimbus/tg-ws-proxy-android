@@ -1,5 +1,12 @@
 package org.flowseal.tgwsproxy
 
+import org.flowseal.tgwsproxy.ui.motion
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -190,9 +197,23 @@ class MainActivity : ComponentActivity() {
                 { scope.launch { pager.animateScrollToPage(it) } },
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth())
-            if (overlay != 0) {
-                Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding().navigationBarsPadding()) {
-                    when (overlay) {
+            // Sub-screens slide in over the tabs and slide back out.
+            AnimatedContent(
+                targetState = overlay,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    if (targetState != 0) {
+                        (fadeIn(motion()) + slideInHorizontally(motion()) { it / 8 }) togetherWith fadeOut(motion(120))
+                    } else {
+                        fadeIn(motion(120)) togetherWith
+                            (fadeOut(motion(180)) + slideOutHorizontally(motion(180)) { it / 8 })
+                    }
+                },
+                label = "overlay",
+            ) { screen ->
+                if (screen == 0) Box(Modifier.fillMaxSize())
+                else Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding().navigationBarsPadding()) {
+                    when (screen) {
                         1 -> MoreScreen(
                             vm, onBack = { overlay = 0 },
                             onExport = { export.launch("tg-ws-proxy-settings.json") },
