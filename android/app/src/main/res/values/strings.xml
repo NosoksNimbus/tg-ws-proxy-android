@@ -261,7 +261,8 @@
     <string name="sess_errors">Errors</string>
     <string name="dur_h_m">%1$d h %2$d min</string>
     <string name="dur_m">%1$d min</string>
-    <string name="dur_s">under a minute</string>
+    <string name="dur_s">&lt;1 min</string>
+    <string name="sess_errors_n">errors: %1$d</string>
     <string name="battery_warn_title">Android may stop the proxy</string>
     <string name="battery_warn_body">Battery optimization closes background services. Turn it off for this app.</string>
     <string name="battery_warn_btn">Disable optimization</string>

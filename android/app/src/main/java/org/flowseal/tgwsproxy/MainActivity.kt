@@ -176,7 +176,9 @@ class MainActivity : ComponentActivity() {
             ) { page ->
                 Box(Modifier.fillMaxSize()) {
                     when (page) {
-                        0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 }, onOpenRoute = { overlay = 6 })
+                        0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 }, onOpenRoute = { overlay = 6 },
+                            onOpenTraffic = { overlay = 7 },
+                            onOpenWarp = { scope.launch { pager.animateScrollToPage(1) } })
                         1 -> WarpScreen(vm, onOpenStates = { overlay = 5 }, onOpenApps = { overlay = 8 },
                             onOpenCheck = { overlay = 6 }, onOpenTraffic = { overlay = 7 })
                         else -> SettingsScreen(vm,

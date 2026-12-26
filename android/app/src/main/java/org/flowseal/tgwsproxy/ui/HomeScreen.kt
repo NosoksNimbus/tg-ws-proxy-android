@@ -1,24 +1,29 @@
 package org.flowseal.tgwsproxy.ui
 
+import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -28,20 +33,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.flowseal.tgwsproxy.DcRoute
 import org.flowseal.tgwsproxy.MainViewModel
+import org.flowseal.tgwsproxy.Net
 import org.flowseal.tgwsproxy.R
 import org.flowseal.tgwsproxy.RunState
+import org.flowseal.tgwsproxy.TrafficStore
+import org.flowseal.tgwsproxy.WarpManager
 
 // Home tab. Numbers follow Main.dc.html (running) and HomeOff.dc.html (stopped) 1:1.
 
@@ -57,12 +75,15 @@ private fun routeCode(m: String) = when (m) {
 private fun routeGood(m: String) = m == "ws" || m == "h2"
 
 /**
- * Home never scrolls. The header and the button row are measured first, so the buttons always have their
- * space; the cards have fixed content and the power orb takes whatever height is left. Short screens (or a
- * large font scale) get compact cards: no sparklines, no route diagram, a one-line battery warning.
+ * Home never scrolls. Fixed rows (header, WARP, last session, button) are measured first; the hero and the
+ * tiles share the height that is left and adapt what they show to it, so tall screens have no voids and
+ * short ones (or a large font scale) drop the extras.
  */
 @Composable
-fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenRoute: () -> Unit = {}) {
+fun HomeScreen(
+    vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenRoute: () -> Unit = {},
+    onOpenTraffic: () -> Unit = {}, onOpenWarp: () -> Unit = {},
+) {
     val on = vm.runState == RunState.ON
     val batteryWarn = rememberBatteryWarningNeeded()
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -73,7 +94,7 @@ fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenRoute: () -
     ) {
         // Height in "text units": text grows with the font scale, so the same screen holds less of it.
         val room = maxHeight / fontScale
-        val compact = room < 545.dp
+        val compact = room < 560.dp
         val tiny = room < 400.dp
         val maxTiles = if (maxWidth < 320.dp) 3 else 4
         val gap = if (compact) 8.dp else 10.dp
@@ -81,31 +102,28 @@ fun HomeScreen(vm: MainViewModel, onOpenMenu: () -> Unit = {}, onOpenRoute: () -
         Column(Modifier.fillMaxSize()) {
             Header(onOpenMenu, compact)
 
-            Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                // Flexible part: absorbs spare height and any shortage.
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val d = minOf(maxHeight - 8.dp, if (compact) 170.dp else 190.dp).coerceAtLeast(0.dp)
-                    PowerOrb(vm.runState, onClick = { vm.toggle() }, diameter = d)
-                }
-                HeroText(vm, compact)
-
+            Column(Modifier.weight(1f).fillMaxWidth().clipToBounds(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                HeroCard(vm, fontScale, Modifier.fillMaxWidth().weight(1.5f))
                 if (on) {
                     if (!tiny) {
-                        Row(Modifier.fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                             StatCard(R.drawable.ic_arrow_down, G.cyan, stringResource(R.string.stat_down),
                                 vm.downRate ?: stringResource(R.string.speed_idle), vm.history, compact, Modifier.weight(1f))
                             StatCard(R.drawable.ic_arrow_up, G.violet, stringResource(R.string.stat_up),
                                 vm.upRate ?: stringResource(R.string.speed_idle), vm.upHistory, compact, Modifier.weight(1f))
                         }
                     }
-                    RouteCard(vm, onOpenRoute, compact, maxTiles, Modifier.padding(top = gap))
+                    RouteCard(vm, onOpenRoute, compact, maxTiles, Modifier)
+                    WarpRow(vm, onOpenWarp)
+                    if (room >= 700.dp) {
+                        InfoTiles(vm, fontScale, onOpenTraffic, onOpenRoute, Modifier.fillMaxWidth().weight(0.7f))
+                    }
                 } else {
-                    // When height is short, the error text and the battery warning matter more than history.
-                    val error = vm.runState == RunState.ERROR
-                    val showSession = if (compact) !tiny && !error && (!batteryWarn || room >= 520.dp)
-                        else !(error && batteryWarn)
-                    if (showSession) LastSessionCard(vm, compact, Modifier.padding(top = gap))
-                    if (batteryWarn) BatteryWarning(vm, room < 640.dp, Modifier.padding(top = gap))
+                    WarpRow(vm, onOpenWarp)
+                    if (!tiny) InfoTiles(vm, fontScale, onOpenTraffic, onOpenRoute, Modifier.fillMaxWidth().weight(1f))
+                    // When height is short, the battery warning matters more than history.
+                    if (!tiny && !(compact && batteryWarn)) LastSessionCard(vm, compact)
+                    if (batteryWarn) BatteryWarning(vm, room < 720.dp, Modifier)
                 }
             }
 
@@ -145,44 +163,253 @@ private fun Header(onOpenMenu: () -> Unit, compact: Boolean) {
     }
 }
 
-/** Status pill, title and subtitle under the orb. */
+/** One line that shrinks (down to 60 %) instead of being cut off. */
 @Composable
-private fun HeroText(vm: MainViewModel, compact: Boolean) {
+private fun FitText(
+    text: String, size: Float, modifier: Modifier = Modifier, color: Color = G.text,
+    weight: FontWeight = FontWeight.SemiBold, family: FontFamily = InterFamily,
+) {
+    var fitted by remember(text, size) { mutableStateOf(size) }
+    Text(
+        text, modifier, color = color, fontSize = fitted.sp, fontWeight = weight, fontFamily = family,
+        maxLines = 1, softWrap = false,
+        onTextLayout = { if (it.didOverflowWidth && fitted > size * 0.6f) fitted -= 1f })
+}
+
+/** The power orb over a soft glow in the state colour. */
+@Composable
+private fun GlowOrb(vm: MainViewModel, diameter: Dp) {
+    val glow = when (vm.runState) {
+        RunState.ON -> G.mint
+        RunState.STARTING -> G.cyan
+        RunState.ERROR -> G.pink
+        RunState.OFF -> G.cyan
+    }
+    val strength = if (vm.runState == RunState.OFF) 0.14f else 0.26f
+    Box(
+        Modifier.size(diameter).drawBehind {
+            val r = size.minDimension * 0.75f
+            // a radial gradient needs a positive radius and two colours
+            if (r > 0f) {
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(glow.copy(alpha = strength), glow.copy(alpha = 0f)), center = center, radius = r),
+                    radius = r)
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) { PowerOrb(vm.runState, onClick = { vm.toggle() }, diameter = diameter) }
+}
+
+/** Orb, status pill, title and subtitle in one card: stacked when tall, side by side when short. */
+@Composable
+private fun HeroCard(vm: MainViewModel, fontScale: Float, modifier: Modifier) {
+    GlassCard(modifier, corner = 24.dp, padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (maxHeight / fontScale >= 205.dp) {
+                // 115 = pill + title + two subtitle lines
+                val d = minOf(maxHeight - 115.dp * fontScale, 156.dp).coerceAtLeast(64.dp)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    GlowOrb(vm, d)
+                    HeroText(vm, centered = true, roomy = true)
+                }
+            } else {
+                val d = minOf(maxHeight - 12.dp, 96.dp).coerceAtLeast(0.dp)
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    GlowOrb(vm, d)
+                    Column(Modifier.weight(1f)) { HeroText(vm, centered = false, roomy = maxHeight / fontScale >= 140.dp) }
+                }
+            }
+        }
+    }
+}
+
+/** Status pill, title and subtitle. */
+@Composable
+private fun HeroText(vm: MainViewModel, centered: Boolean, roomy: Boolean) {
     val state = vm.runState
     val dcs = vm.dcRoutes.filter { it.method.isNotEmpty() }
     val best = dcs.filter { it.ms > 0 }.minByOrNull { it.ms }
-    val subSize = if (compact) 13f else 14f
-    val subLine = if (compact) 18f else 20f
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        when (state) {
-            RunState.ON -> StatusPill(stringResource(R.string.state_on), G.okBg, G.okText, G.mint)
-            RunState.OFF -> StatusPill(stringResource(R.string.pill_stopped), G.track, G.neutralText, G.textDim)
-            RunState.STARTING -> StatusPill(stringResource(R.string.state_starting), G.chipBg, G.chipText, G.cyan)
-            RunState.ERROR -> StatusPill(stringResource(R.string.state_error), G.pink.copy(alpha = 0.16f), G.dangerText, G.pink)
+    val align = if (centered) TextAlign.Center else null
+    Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+        if (roomy) {
+            val top = Modifier.padding(top = if (centered) 6.dp else 0.dp)
+            when (state) {
+                RunState.ON -> StatusPill(stringResource(R.string.state_on), G.okBg, G.okText, G.mint, top)
+                RunState.OFF -> StatusPill(stringResource(R.string.pill_stopped), G.track, G.neutralText, G.textDim, top)
+                RunState.STARTING -> StatusPill(stringResource(R.string.state_starting), G.chipBg, G.chipText, G.cyan, top)
+                RunState.ERROR -> StatusPill(stringResource(R.string.state_error), G.pink.copy(alpha = 0.16f), G.dangerText, G.pink, top)
+            }
         }
-        Heading(
+        FitText(
             stringResource(when (state) {
                 RunState.ON -> R.string.home_title_on
                 RunState.OFF -> R.string.home_title_off
                 RunState.STARTING -> R.string.state_starting
                 RunState.ERROR -> R.string.state_error
             }),
-            if (compact) 22f else 26f, Modifier.padding(top = if (compact) 4.dp else 6.dp),
-            weight = FontWeight.ExtraBold, lineHeight = if (compact) 28f else 32f, align = TextAlign.Center)
-        val sub = if (state == RunState.ON && best != null) stringResource(
-            when (best.method) {
-                "ws" -> R.string.home_via_ws
-                "tcp" -> R.string.home_via_tcp
-                "h2" -> R.string.home_via_h2
-                else -> R.string.home_via_cf
-            }, best.ms, best.dc) else vm.statusHint
-        if (sub.isNotEmpty()) {
-            Txt(sub, subSize, Modifier.padding(top = 2.dp), G.textDim, lineHeight = subLine,
-                align = TextAlign.Center, maxLines = 2)
+            if (centered) 24f else 21f, Modifier.padding(top = 4.dp),
+            weight = FontWeight.ExtraBold, family = ManropeFamily)
+        val sub = when {
+            state == RunState.ON && best != null -> stringResource(
+                when (best.method) {
+                    "ws" -> R.string.home_via_ws
+                    "tcp" -> R.string.home_via_tcp
+                    "h2" -> R.string.home_via_h2
+                    else -> R.string.home_via_cf
+                }, best.ms, best.dc)
+            // the hint about what to do next is more useful than a long core error alone
+            state == RunState.ERROR && vm.statusHint.isEmpty() -> stringResource(R.string.error_hint)
+            else -> vm.statusHint
         }
-        if (state == RunState.ERROR) {
-            Txt(stringResource(R.string.error_hint), subSize, Modifier.padding(top = 2.dp), G.textDim,
-                lineHeight = subLine, align = TextAlign.Center, maxLines = 2)
+        if (sub.isNotEmpty()) {
+            Txt(sub, 13f, Modifier.padding(top = 2.dp), G.textDim, lineHeight = 17f, align = align, maxLines = 2)
+        }
+        if (state == RunState.ERROR && vm.statusHint.isNotEmpty() && roomy) {
+            Txt(stringResource(R.string.error_hint), 12f, Modifier.padding(top = 2.dp), G.textDim,
+                lineHeight = 16f, align = align, maxLines = 2)
+        }
+    }
+}
+
+/** WARP status with the same on / off action as the button on the WARP tab; tapping the row opens it. */
+@Composable
+private fun WarpRow(vm: MainViewModel, onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    val switches = WarpManager.switchVersion
+    var on by remember(switches) { mutableStateOf(WarpManager.enabled(ctx) || WarpManager.wifiEnabled(ctx)) }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        WarpManager.refresh(ctx)
+    }
+    val status = WarpManager.status
+    val proxyUp = vm.runState == RunState.ON || vm.runState == RunState.STARTING
+    val (text, color) = when {
+        !on -> R.string.widget_off to G.textDim
+        status == WarpManager.Status.UP -> R.string.widget_on to G.mint
+        status == WarpManager.Status.ERROR -> R.string.widget_error to G.dangerText
+        status == WarpManager.Status.CONNECTING -> R.string.widget_connecting to G.amber
+        status == WarpManager.Status.PAUSED_VPN -> R.string.widget_paused to G.amber
+        status == WarpManager.Status.NEED_PERMISSION -> R.string.widget_perm to G.amber
+        status == WarpManager.Status.NO_CONFIG -> R.string.widget_noconfig to G.amber
+        status == WarpManager.Status.NO_APPS -> R.string.widget_noapps to G.amber
+        !proxyUp -> R.string.widget_wait_proxy to G.amber
+        WarpManager.enabled(ctx) -> R.string.widget_wait_mobile to G.amber
+        else -> R.string.widget_wait_wifi to G.amber
+    }
+    GlassCard(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onOpen),
+        padding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_shield_22), null, tint = color, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(stringResource(R.string.tab_warp), 14f, weight = FontWeight.SemiBold, maxLines = 1)
+                Txt(stringResource(text), 12f, color = color, maxLines = 1)
+            }
+            GlassToggle(on, { want ->
+                WarpManager.setMaster(ctx, want, Net.current(ctx) == Net.WIFI)
+                on = WarpManager.enabled(ctx) || WarpManager.wifiEnabled(ctx)
+                if (want) WarpManager.vpnPermissionIntent(ctx)?.let { consent.launch(it) }
+            })
+        }
+    }
+}
+
+/** "Traffic today" and "Connection check"; each opens its screen. */
+@Composable
+private fun InfoTiles(
+    vm: MainViewModel, fontScale: Float, onOpenTraffic: () -> Unit, onOpenCheck: () -> Unit, modifier: Modifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TodayTile(vm, fontScale, onOpenTraffic, Modifier.weight(1f).fillMaxHeight())
+        LastCheckTile(vm, fontScale, onOpenCheck, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun InfoTile(
+    icon: Int, tint: Color, label: String, value: String, onClick: () -> Unit, modifier: Modifier,
+    details: @Composable ColumnScope.(height: Dp) -> Unit,
+) {
+    GlassCard(
+        modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
+        padding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val height = maxHeight
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
+                    FitText(label, 12f, color = G.textDim, weight = FontWeight.Normal)
+                }
+                FitText(value, 21f, Modifier.padding(top = 2.dp), weight = FontWeight.Bold, family = ManropeFamily)
+                details(height)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayTile(vm: MainViewModel, fontScale: Float, onOpen: () -> Unit, modifier: Modifier) {
+    val ctx = LocalContext.current
+    // Re-read when the counters are reset, the proxy changes state or the speed changes.
+    val days = remember(vm.totalsVersion, vm.runState, vm.downRate, vm.upRate) { TrafficStore.days(ctx, 7) }
+    val today = days.lastOrNull()?.let { it.wifi + it.mobile } ?: 0L
+    val week = days.sumOf { it.wifi + it.mobile }
+    InfoTile(R.drawable.ic_bars, G.violet, stringResource(R.string.traffic_tile_title), fmtBytes(ctx, today),
+        onOpen, modifier) { height ->
+        if (height / fontScale >= 74.dp) {
+            FitText(stringResource(R.string.traffic_row_sub, fmtBytes(ctx, week)), 12f,
+                color = G.textDim, weight = FontWeight.Normal)
+        }
+        // bars for the last 7 days, only when something was counted
+        if (height / fontScale >= 108.dp && week > 0L) {
+            val bar = G.violet
+            val max = days.maxOf { it.wifi + it.mobile }.coerceAtLeast(1L)
+            Canvas(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
+                val slot = size.width / days.size
+                days.forEachIndexed { i, d ->
+                    val h = (size.height * ((d.wifi + d.mobile).toFloat() / max)).coerceAtLeast(2.dp.toPx())
+                    drawRoundRect(
+                        bar.copy(alpha = if (i == days.lastIndex) 1f else 0.45f),
+                        topLeft = Offset(i * slot + slot * 0.18f, size.height - h),
+                        size = Size(slot * 0.64f, h), cornerRadius = CornerRadius(3.dp.toPx()))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastCheckTile(vm: MainViewModel, fontScale: Float, onOpen: () -> Unit, modifier: Modifier) {
+    val last = vm.checkHistory.lastOrNull()
+    val time = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+    val dayTime = remember { java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()) }
+    val sub = when {
+        last == null -> stringResource(R.string.check_row_never)
+        DateUtils.isToday(last.time) -> stringResource(R.string.check_row_today, time.format(java.util.Date(last.time)))
+        else -> dayTime.format(java.util.Date(last.time))
+    }
+    val value = if (last == null) "\u2014" else stringResource(R.string.check_tile_value, last.reachable, 3)
+    val tint = when (last?.reachable) { null -> G.chipText; 3 -> G.mint; 0 -> G.danger; else -> G.amber }
+    InfoTile(R.drawable.ic_pulse, tint, stringResource(R.string.sec_check), value, onOpen, modifier) { height ->
+        if (height / fontScale >= 74.dp) FitText(sub, 12f, color = G.textDim, weight = FontWeight.Normal)
+        if (last != null && height / fontScale >= 124.dp) {
+            // spread the three routes over the height that is left
+            Column(Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+                listOf("WS" to last.ws, "CF" to last.cf, "TCP" to last.tcp).forEach { (name, ms) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Dot(if (ms != null) G.mint else G.danger)
+                        Txt(name, 12f, Modifier.weight(1f), G.neutralText, maxLines = 1)
+                        Txt(if (ms != null) stringResource(R.string.check_ms, ms) else "\u2014", 12f,
+                            weight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }
@@ -290,18 +517,25 @@ private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.the
         interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
         indication = null, onClick = onClick))
 
-/** "Прошлый сеанс": card padding 14/16, tiles flex 1, radius 12, raised fill, padding 7/10, gap 8. */
+/** "Прошлый сеанс": three tiles; one summary line when height is short. Hidden until a session exists. */
 @Composable
-private fun LastSessionCard(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
-    val s = vm.lastSession
-    val padding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 10.dp else 14.dp)
-    GlassCard(modifier.fillMaxWidth(), padding = padding) {
-        Heading(stringResource(R.string.sess_title), 15f)
-        Row(Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SessionTile(stringResource(R.string.sess_len), if (s == null) "—" else fmtDuration(s.durationMs), Modifier.weight(1f))
-            SessionTile(stringResource(R.string.sess_traffic), if (s == null) "—" else fmtSize(s.bytes), Modifier.weight(1f))
-            SessionTile(stringResource(R.string.sess_errors), if (s == null) "—" else s.errors.toString(), Modifier.weight(1f))
+private fun LastSessionCard(vm: MainViewModel, compact: Boolean) {
+    val s = vm.lastSession ?: return
+    val padding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp)
+    GlassCard(Modifier.fillMaxWidth(), padding = padding) {
+        if (compact) {
+            Heading(stringResource(R.string.sess_title), 14f)
+            FitText(
+                fmtDuration(s.durationMs) + " \u00B7 " + fmtSize(s.bytes) + " \u00B7 " +
+                    stringResource(R.string.sess_errors_n, s.errors),
+                13f, Modifier.padding(top = 2.dp), color = G.textDim, weight = FontWeight.Normal)
+        } else {
+            Heading(stringResource(R.string.sess_title), 15f)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SessionTile(stringResource(R.string.sess_len), fmtDuration(s.durationMs), Modifier.weight(1f))
+                SessionTile(stringResource(R.string.sess_traffic), fmtSize(s.bytes), Modifier.weight(1f))
+                SessionTile(stringResource(R.string.sess_errors), s.errors.toString(), Modifier.weight(1f))
+            }
         }
     }
 }
@@ -309,8 +543,8 @@ private fun LastSessionCard(vm: MainViewModel, compact: Boolean, modifier: Modif
 @Composable
 private fun SessionTile(label: String, value: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(G.raised).padding(horizontal = 10.dp, vertical = 7.dp)) {
-        Txt(label, 11f, color = G.textDim, maxLines = 1)
-        Txt(value, 14f, weight = FontWeight.SemiBold, maxLines = 1)
+        FitText(label, 11f, color = G.textDim, weight = FontWeight.Normal)
+        FitText(value, 14f)
     }
 }
 
