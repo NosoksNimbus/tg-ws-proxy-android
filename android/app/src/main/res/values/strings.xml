@@ -176,8 +176,6 @@
     <string name="warp_apps_title">Apps in the tunnel</string>
     <string name="warp_apps_loading">Loading apps…</string>
     <string name="warp_apps_done">Done</string>
-    <string name="warp_preset_tg">Telegram</string>
-    <string name="warp_preset_yt">YouTube</string>
     <string name="route_title">Route</string>
     <string name="route_sum_tcp">TCP only — your carrier may be blocking WebSocket</string>
     <string name="route_sum_h2">Media is loading over HTTP/2</string>

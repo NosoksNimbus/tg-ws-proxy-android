@@ -176,8 +176,6 @@
     <string name="warp_apps_title">Приложения в туннеле</string>
     <string name="warp_apps_loading">Загружаю приложения…</string>
     <string name="warp_apps_done">Готово</string>
-    <string name="warp_preset_tg">Telegram</string>
-    <string name="warp_preset_yt">YouTube</string>
     <string name="route_title">Маршрут</string>
     <string name="route_sum_tcp">Только TCP — возможно, оператор режет WebSocket</string>
     <string name="route_sum_h2">Идёт загрузка медиа по HTTP/2</string>

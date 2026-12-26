@@ -373,7 +373,7 @@ fun WarpAppsCard(onOpenApps: () -> Unit) {
     }
 }
 
-/** WarpApps.dc.html as a full screen: search, Telegram / YouTube / reset chips, app list, "Готово". */
+/** WarpApps.dc.html as a full screen: search, reset chip, app list, "Готово". */
 @Composable
 fun WarpAppsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -381,14 +381,10 @@ fun WarpAppsScreen(onBack: () -> Unit) {
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var query by remember { mutableStateOf("") }
     var sel by remember { mutableStateOf(WarpManager.selectedApps(ctx)) }
-    LaunchedEffect(Unit) { apps = withContext(Dispatchers.IO) { loadApps(ctx) } }
-
-    fun present(group: List<String>) = group.filter { p -> apps?.any { it.pkg == p } == true }
-    fun groupOn(group: List<String>): Boolean = present(group).let { it.isNotEmpty() && sel.containsAll(it) }
-    fun toggleGroup(group: List<String>) {
-        val p = present(group)
-        if (p.isEmpty()) return
-        sel = if (sel.containsAll(p)) sel - p.toSet() else sel + p
+    // Apps already in the tunnel come first. The order is fixed on opening, so rows do not jump on tap.
+    LaunchedEffect(Unit) {
+        val saved = WarpManager.selectedApps(ctx)
+        apps = withContext(Dispatchers.IO) { loadApps(ctx).sortedByDescending { it.pkg in saved } }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -421,12 +417,6 @@ fun WarpAppsScreen(onBack: () -> Unit) {
                     )
                 }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PresetChip(stringResource(R.string.warp_preset_tg), groupOn(WarpManager.telegramPackages())) {
-                        toggleGroup(WarpManager.telegramPackages())
-                    }
-                    PresetChip(stringResource(R.string.warp_preset_yt), groupOn(WarpManager.youtubePackages())) {
-                        toggleGroup(WarpManager.youtubePackages())
-                    }
                     PresetChip(stringResource(R.string.warp_preset_reset), false) { sel = emptySet() }
                 }
             }
