@@ -437,7 +437,7 @@ fun WarpAppsScreen(onBack: () -> Unit) {
                         itemsIndexed(list, key = { _, a -> a.pkg }) { i, app ->
                             val checked = app.pkg in sel
                             ListRow(
-                                app.label, subtitle = app.pkg, subtitleSize = 11f, divider = i != list.lastIndex,
+                                app.label, divider = i != list.lastIndex,
                                 minHeight = 60.dp,
                                 onClick = { sel = if (checked) sel - app.pkg else sel + app.pkg },
                                 leading = { AppIcon(app.pkg, app.label, 36.dp) },
