@@ -349,7 +349,6 @@
     <string name="pool_ready">Ready %1$d of %2$d</string>
     <string name="pool_hits">Hits %1$d%% (%2$d of %3$d)</string>
     <string name="pool_hits_none">Hits —</string>
-    <string name="dc_ip_hint">Photos and video not loading without Premium? Keep only the DC4 line.</string>
     <string name="update_available_short">%1$s available</string>
     <string name="upd_now">Now %1$s</string>
     <string name="upd_downloaded">Downloaded %1$d%%</string>

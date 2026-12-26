@@ -349,7 +349,6 @@
     <string name="pool_ready">Готово %1$d из %2$d</string>
     <string name="pool_hits">Попаданий %1$d%% (%2$d из %3$d)</string>
     <string name="pool_hits_none">Попаданий —</string>
-    <string name="dc_ip_hint">Не грузятся фото и видео без Premium? Оставьте только строку с DC4.</string>
     <string name="update_available_short">Доступна %1$s</string>
     <string name="upd_now">Сейчас %1$s</string>
     <string name="upd_downloaded">Загружено %1$d%%</string>

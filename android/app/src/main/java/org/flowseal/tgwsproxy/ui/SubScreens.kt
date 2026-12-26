@@ -132,7 +132,6 @@ fun AdvancedScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCheck: () -> Uni
         GlassCard(Modifier.fillMaxWidth()) {
             Heading(stringResource(R.string.dc_ip), 15f)
             MonoInput(f.dcIp, { f.dcIp = it }, Modifier.padding(top = 8.dp))
-            Txt(stringResource(R.string.dc_ip_hint), 12f, Modifier.padding(top = 8.dp), G.textDim, lineHeight = 17f)
         }
     }
 }
