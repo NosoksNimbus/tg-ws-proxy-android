@@ -26,9 +26,6 @@ internal class LiveStats(ctx: Application) : Controller(ctx) {
     private var lastDown = -1L
     private var lastUp = -1L
     private var lastT = 0L
-    private var sessionStart = 0L
-    private var sessionBytes = 0L
-    private var sessionErrors = 0
 
     fun loadLastSession() {
         lastSession = Settings.lastSession(ctx)
@@ -53,13 +50,7 @@ internal class LiveStats(ctx: Application) : Controller(ctx) {
         if (st == null) {
             if (lastT != 0L) { history.clear(); upHistory.clear() }
             lastT = 0L
-            if (sessionStart > 0L) {
-                // The proxy just stopped: remember how the run went.
-                val s = LastSession(System.currentTimeMillis() - sessionStart, sessionBytes, sessionErrors)
-                Settings.setLastSession(ctx, s)
-                lastSession = s
-                sessionStart = 0L
-            }
+            loadLastSession() // written by ProxyService when the run ends
             downRate = null
             upRate = null
             poolReady = 0
@@ -73,9 +64,6 @@ internal class LiveStats(ctx: Application) : Controller(ctx) {
         val now = System.nanoTime()
         val down = st.down
         val up = st.up
-        if (sessionStart == 0L) sessionStart = System.currentTimeMillis()
-        sessionBytes = down + up
-        sessionErrors = st.errors
         if (lastT != 0L) {
             val dt = (now - lastT) / 1e9
             if (dt > 0.2) {

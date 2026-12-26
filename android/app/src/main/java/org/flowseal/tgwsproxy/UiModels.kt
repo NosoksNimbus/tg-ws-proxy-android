@@ -42,4 +42,4 @@ class RouteCounts(val ws: Int, val worker: Int, val cf: Int, val tcp: Int, val h
 class DcRoute(val dc: Int, val method: String, val ms: Int)
 
 /** Summary of the previous proxy run, shown on the stopped home screen. */
-class LastSession(val durationMs: Long, val bytes: Long, val errors: Int)
+data class LastSession(val durationMs: Long, val bytes: Long, val errors: Int)

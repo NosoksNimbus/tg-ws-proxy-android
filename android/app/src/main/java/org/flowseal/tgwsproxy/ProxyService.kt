@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -91,6 +92,7 @@ class ProxyService : Service() {
     @Volatile private var lastUp = -1L
     @Volatile private var lastStartId = 0
     private val crashTimes = ArrayDeque<Long>()
+    private val session = SessionRecorder()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -182,11 +184,15 @@ class ProxyService : Service() {
         synchronized(lock) {
             if (!wanted) return
             try {
-                val err = Engine.get(this).start(Settings.toJson(this))
+                val engine = Engine.get(this)
+                val before = readStats(engine)
+                val startedAt = SystemClock.elapsedRealtime()
+                val err = engine.start(Settings.toJson(this))
                 if (err.isNotEmpty()) {
                     fail(err)
                 } else {
                     lastError = ""
+                    before?.let { session.begin(startedAt, it) }
                     running = true
                     resetTrafficBaseline()
                     appliedPool = Settings.effectivePool(this)
@@ -259,6 +265,7 @@ class ProxyService : Service() {
                     Engine.peek()?.stop()
                 } catch (_: Throwable) {
                 }
+                endSession()
                 running = false
             }
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -360,6 +367,8 @@ class ProxyService : Service() {
             val eng = Engine.peek()
             if (!running || eng == null) return
             val st = CoreStats.parse(eng.stats())
+            // Also saved while running, so a killed process still leaves recent figures.
+            session.checkpoint(SystemClock.elapsedRealtime(), st) { Settings.setLastSession(this, it) }
             val d = st.down
             val u = st.up
             var addDown = -1L
@@ -376,6 +385,18 @@ class ProxyService : Service() {
         } catch (e: Throwable) {
             Log.w(TAG, "Traffic poll failed: $e")
         }
+    }
+
+    private fun readStats(engine: CoreEngine): CoreStats? = try {
+        CoreStats.parse(engine.stats())
+    } catch (e: Throwable) {
+        Log.w(TAG, "Stats unavailable: $e")
+        null
+    }
+
+    private fun endSession() {
+        val stats = Engine.peek()?.let { readStats(it) } ?: return
+        session.end(SystemClock.elapsedRealtime(), stats) { Settings.setLastSession(this, it) }
     }
 
     private fun resetTrafficBaseline() {
@@ -548,6 +569,7 @@ class ProxyService : Service() {
             Engine.peek()?.let { if (it.isRunning()) it.stop() }
         } catch (_: Throwable) {
         }
+        endSession() // no-op when shutdown() already recorded it
         running = false
         super.onDestroy()
     }
