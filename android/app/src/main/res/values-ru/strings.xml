@@ -262,7 +262,6 @@
     <string name="dur_h_m">%1$d ч %2$d мин</string>
     <string name="dur_m">%1$d мин</string>
     <string name="dur_s">&lt;1 мин</string>
-    <string name="sess_errors_n">ошибок: %1$d</string>
     <string name="battery_warn_title">Android может остановить прокси</string>
     <string name="battery_warn_body">Оптимизация батареи закрывает фоновые службы. Отключите её для этого приложения.</string>
     <string name="battery_warn_btn">Отключить оптимизацию</string>
