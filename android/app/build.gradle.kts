@@ -4,9 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// ABIs to build the Rust core for (default arm64-v8a + x86_64; override with -Pabis=...). Needs the matching
-// rustup targets: arm64-v8a = aarch64-linux-android, armeabi-v7a = armv7-linux-androideabi, x86_64 = x86_64-linux-android.
-val abis: List<String> = ((findProperty("abis") as String?) ?: "arm64-v8a,x86_64").split(",")
+// ABI to build the Rust core for (default arm64-v8a; override with -Pabis=...). Needs the matching
+// rustup target: arm64-v8a = aarch64-linux-android.
+val abis: List<String> = ((findProperty("abis") as String?) ?: "arm64-v8a").split(",")
 
 // The proxy core is the Rust crate in ../../rust-core, built with cargo-ndk into src/main/jniLibs.
 val buildRustCore by tasks.registering(Exec::class) {
