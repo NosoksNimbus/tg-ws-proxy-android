@@ -227,13 +227,13 @@ fn sanitize_token(tok: &str) -> String {
 pub fn mask_in_place(data: &mut [u8], mask: [u8; 4]) {
     // 8 bytes at a time; native-endian load/store keeps the byte order of the mask intact
     let m8 = u64::from_ne_bytes([mask[0], mask[1], mask[2], mask[3], mask[0], mask[1], mask[2], mask[3]]);
-    let mut it = data.chunks_exact_mut(8);
-    for c in &mut it {
+    let (words, tail) = data.as_chunks_mut::<8>();
+    for c in words {
         let v = u64::from_ne_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]) ^ m8;
-        c.copy_from_slice(&v.to_ne_bytes());
+        *c = v.to_ne_bytes();
     }
     // the tail starts at a multiple of 8, so the mask phase restarts at 0
-    for (i, b) in it.into_remainder().iter_mut().enumerate() {
+    for (i, b) in tail.iter_mut().enumerate() {
         *b ^= mask[i & 3];
     }
 }

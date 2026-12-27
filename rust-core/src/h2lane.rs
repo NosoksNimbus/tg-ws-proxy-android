@@ -278,19 +278,18 @@ async fn read_packet<R: AsyncReadExt + Unpin>(r: &mut R, ctx: &mut Ctr, tag: [u8
         ctx.apply(&mut b);
         Ok(b)
     }
-    let length;
-    if tag == TAG_ABRIDGED {
+    let length = if tag == TAG_ABRIDGED {
         let first = plain(r, ctx, 1).await?[0];
         let mut words = (first & 0x7f) as usize;
         if words == 0x7f {
             let b = plain(r, ctx, 3).await?;
             words = u32::from_le_bytes([b[0], b[1], b[2], 0]) as usize;
         }
-        length = words * 4;
+        words * 4
     } else {
         let b = plain(r, ctx, 4).await?;
-        length = (u32::from_le_bytes([b[0], b[1], b[2], b[3]]) & 0x7fff_ffff) as usize;
-    }
+        (u32::from_le_bytes([b[0], b[1], b[2], b[3]]) & 0x7fff_ffff) as usize
+    };
     let max = MAX_PACKET + if tag == TAG_SECURE { MAX_PLAIN_PADDING } else { 0 };
     if !(24..=max).contains(&length) {
         return Err(format!("native packet length outside supported range: {length}"));

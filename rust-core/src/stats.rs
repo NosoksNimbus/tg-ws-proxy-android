@@ -24,7 +24,14 @@ pub fn add(c: &AtomicU64, n: u64) {
 }
 
 pub fn sub1(c: &AtomicU64) {
-    let _ = c.fetch_update(Relaxed, Relaxed, |v| Some(v.saturating_sub(1)));
+    // a plain loop: `fetch_update` is deprecated on new compilers and its replacement is missing on older ones
+    let mut v = c.load(Relaxed);
+    while v > 0 {
+        match c.compare_exchange_weak(v, v - 1, Relaxed, Relaxed) {
+            Ok(_) => break,
+            Err(now) => v = now,
+        }
+    }
 }
 
 // ---- routes: which upstream method client sessions use ------------------------------------
