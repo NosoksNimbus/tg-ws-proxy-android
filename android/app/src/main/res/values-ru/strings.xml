@@ -381,4 +381,5 @@
     <string name="widget_noconfig">Нет конфига</string>
     <string name="widget_noapps">Нет приложений</string>
     <string name="widget_error">Ошибка</string>
+    <string name="state_stopping">Остановка…</string>
 </resources>

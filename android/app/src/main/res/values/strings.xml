@@ -382,4 +382,5 @@
     <string name="widget_noconfig">No config</string>
     <string name="widget_noapps">No apps</string>
     <string name="widget_error">Error</string>
+    <string name="state_stopping">Stopping…</string>
 </resources>

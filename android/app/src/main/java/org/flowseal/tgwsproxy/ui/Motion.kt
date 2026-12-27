@@ -18,7 +18,8 @@ import androidx.compose.ui.unit.dp
 // Short one-shot animations only; all of them are instant in battery saving mode.
 
 /** A [millis] long tween, or no animation at all while battery saving is on. */
-fun <T> motion(millis: Int = 220): FiniteAnimationSpec<T> = if (PowerSave.active) snap() else tween(millis)
+fun <T> motion(millis: Int = 220, delay: Int = 0): FiniteAnimationSpec<T> =
+    if (PowerSave.active) snap() else tween(millis, delayMillis = delay)
 
 /** Shrinks to [to] while [source] is pressed. Put it before clip and background. */
 @Composable

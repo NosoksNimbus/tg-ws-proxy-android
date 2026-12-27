@@ -80,6 +80,7 @@ private fun RouteLine(vm: MainViewModel) {
     when (vm.runState) {
         RunState.OFF -> { title = R.string.net_sum_off; color = G.textDim }
         RunState.STARTING -> { title = R.string.state_starting; color = G.cyan }
+        RunState.STOPPING -> { title = R.string.state_stopping; color = G.amber }
         RunState.ERROR -> { title = R.string.state_error; color = G.danger }
         RunState.ON -> when (method) {
             "ws" -> { title = R.string.net_sum_ws; color = G.mint }

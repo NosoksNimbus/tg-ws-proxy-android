@@ -1,5 +1,7 @@
 package org.flowseal.tgwsproxy.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -72,22 +74,32 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
     val accent by animateColorAsState(when (state) {
         RunState.ON -> G.mint
         RunState.STARTING -> G.cyan
+        RunState.STOPPING -> G.amber
         RunState.ERROR -> G.pink
         RunState.OFF -> G.textDim
     }, motion(350), label = "accent")
-    // the arc grows from nothing when the proxy starts and unwinds when it stops
+    // a short spinning arc while starting or stopping, then it closes into the ring or disappears
+    val busy = state == RunState.STARTING || state == RunState.STOPPING
     val sweep by animateFloatAsState(
-        if (state == RunState.OFF) 0f else 360f * 570f / 616f, motion(600), label = "sweep")
+        when {
+            state == RunState.OFF -> 0f
+            busy -> 110f
+            else -> 360f * 570f / 616f
+        }, motion(350), label = "sweep")
+    val haptics = LocalHapticFeedback.current
     val source = remember { MutableInteractionSource() }
     val track = G.track
     val saving = PowerSave.active
-    val inf = if (saving || state != RunState.STARTING) null else rememberInfiniteTransition(label = "orb")
+    val inf = if (saving || !busy) null else rememberInfiniteTransition(label = "orb")
     val rot by (if (inf == null) rememberUpdatedState(0f) else inf.animateFloat(
-        0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "rot"))
+        0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "rot"))
 
     Box(
         modifier.size(diameter).pressScale(source, 0.95f)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .clickable(interactionSource = source, indication = null) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -97,7 +109,7 @@ fun PowerOrb(state: RunState, onClick: () -> Unit, modifier: Modifier = Modifier
             val sw = 10f * s
             drawCircle(track, radius = r, center = c, style = Stroke(width = sw))
             if (sweep > 0f) {
-                rotate(if (state == RunState.STARTING) rot else 0f, pivot = c) {
+                rotate(if (busy) rot else 0f, pivot = c) {
                     drawArc(
                         color = accent, startAngle = -90f, sweepAngle = sweep, useCenter = false,
                         topLeft = Offset(c.x - r, c.y - r), size = Size(2f * r, 2f * r),

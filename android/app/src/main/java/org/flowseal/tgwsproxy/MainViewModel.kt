@@ -76,6 +76,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var pollJob: Job? = null
     private var startingSince = 0L
+    private var stoppingSince = 0L
+    private val MIN_TRANSITION_MS = 450L
+    private var transitionJob: Job? = null
 
     init {
         live.loadLastSession()
@@ -105,21 +108,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ============================ proxy control ===========================================
 
     fun toggle() {
+        // a second tap while the first one is still being carried out does nothing
+        if (runState == RunState.STARTING || runState == RunState.STOPPING) return
         if (ProxyService.running) stop() else start()
     }
 
     fun start() {
         if (!saveForm()) return
         ProxyService.lastError = ""
+        stoppingSince = 0
         startingSince = System.currentTimeMillis()
         ContextCompat.startForegroundService(
             ctx, Intent(ctx, ProxyService::class.java).setAction(ProxyService.ACTION_START))
-        refreshState()
+        followTransition()
     }
 
     fun stop() {
         startingSince = 0
+        stoppingSince = System.currentTimeMillis()
         ctx.startService(Intent(ctx, ProxyService::class.java).setAction(ProxyService.ACTION_STOP))
+        followTransition()
+    }
+
+    /** Shows "starting" / "stopping" at once and polls quickly until it is over, not once a second. */
+    private fun followTransition() {
+        refreshState()
+        transitionJob?.cancel()
+        transitionJob = viewModelScope.launch {
+            var ticks = 0
+            while ((runState == RunState.STARTING || runState == RunState.STOPPING) && ticks++ < 200) {
+                delay(100)
+                refreshState()
+            }
+        }
     }
 
     fun openInTelegram() {
@@ -217,17 +238,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun refreshState() {
         val err = ProxyService.lastError
+        val now = System.currentTimeMillis()
+        val running = ProxyService.running
+        // A transition stays on screen for at least MIN_TRANSITION_MS so that it can be seen.
         val state = when {
-            ProxyService.running -> RunState.ON
+            stoppingSince > 0 && now - stoppingSince < (if (running) 10_000L else MIN_TRANSITION_MS) ->
+                RunState.STOPPING
+            startingSince > 0 && err.isEmpty() &&
+                now - startingSince < (if (running) MIN_TRANSITION_MS else 20_000L) -> RunState.STARTING
+            running -> RunState.ON
             err.isNotEmpty() -> RunState.ERROR
-            startingSince > 0 && System.currentTimeMillis() - startingSince < 20_000 -> RunState.STARTING
             else -> RunState.OFF
         }
         if (state == RunState.ON) startingSince = 0
+        if (state != RunState.STOPPING) stoppingSince = 0
         runState = state
         statusHint = when (state) {
             RunState.ON -> str(R.string.state_on_hint, Settings.port(ctx))
-            RunState.STARTING -> ""
+            RunState.STARTING, RunState.STOPPING -> ""
             RunState.ERROR -> err
             RunState.OFF -> str(R.string.state_off_hint)
         }

@@ -27,7 +27,7 @@ class FormState {
     var secretError by mutableStateOf<String?>(null)
 }
 
-enum class RunState { OFF, STARTING, ON, ERROR }
+enum class RunState { OFF, STARTING, ON, STOPPING, ERROR }
 
 class CheckLine(val name: String, val ok: Boolean, val detail: String)
 
