@@ -48,7 +48,7 @@ pub fn parse(json: &str) -> Result<Cfg, String> {
     }
     let dc_list = match v.get("dc_ip") {
         Some(x) => str_list(Some(x)),
-        None => vec!["2:149.154.167.220".into(), "4:149.154.167.220".into()],
+        None => vec!["4:149.154.167.220".into()],
     };
     let dc = parse_dc_ip(&dc_list)?;
     let port = match v.get("port") {
@@ -99,6 +99,7 @@ mod tests {
     fn defaults_ok() {
         let c = p("").unwrap();
         assert_eq!((c.port, c.pool_size, c.cf_mode.as_str()), (1443, 8, "auto"));
+        assert_eq!(c.dc.keys().copied().collect::<Vec<_>>(), vec![4]);
     }
 
     #[test]

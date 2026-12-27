@@ -74,7 +74,7 @@ async fn run(cfg_json: &str) -> Result<String, String> {
     let cfg = config::parse(cfg_json)?;
     let mut dcs = cfg.dc.clone();
     if dcs.is_empty() {
-        dcs.insert(2, "149.154.167.220".into());
+        dcs.insert(4, "149.154.167.220".into());
     }
     let mut hs = Vec::new();
 
