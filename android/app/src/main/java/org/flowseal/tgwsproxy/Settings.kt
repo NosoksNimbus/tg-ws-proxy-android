@@ -10,15 +10,12 @@ import java.security.SecureRandom
 object Settings {
     const val DEFAULT_PORT = 1443
     const val DEFAULT_POOL = 8
-    // Only DC4 uses the direct WebSocket endpoint; the other DCs go through Cloudflare.
-    const val DEFAULT_DC_IP = "4:149.154.167.220"
-    // Previous defaults (all five DCs on one IP, then DC2 + DC4); migrated to the new default once.
-    private val LEGACY_DC_IP = setOf(
-        "1:149.154.167.220\n2:149.154.167.220\n3:149.154.167.220\n4:149.154.167.220\n5:149.154.167.220",
-        "2:149.154.167.220\n4:149.154.167.220",
-    )
+    // Upstream default: DC2 and DC4 use the direct WebSocket endpoint.
+    const val DEFAULT_DC_IP = "2:149.154.167.220\n4:149.154.167.220"
+    // Previous default (all five DCs on one IP); migrated to the new default once.
+    private const val LEGACY_DC_IP = "1:149.154.167.220\n2:149.154.167.220\n3:149.154.167.220\n4:149.154.167.220\n5:149.154.167.220"
 
-    private const val SETTINGS_VERSION = 2
+    private const val SETTINGS_VERSION = 1
     private val AppThemeKeys = listOf("glass", "gta", "amoled", "light")
     private val BatteryModes = listOf("auto", "on", "off")
 
@@ -46,12 +43,12 @@ object Settings {
         val p = prefs(ctx)
         val saved = p.getString("dc_ip", null)
         if (p.getInt("settings_ver", 0) < SETTINGS_VERSION) {
-            // One-time migration: only the old built-in defaults are replaced; any value the
+            // One-time migration: only the old five-DC default is replaced; any value the
             // user chose (including "4:149.154.167.220") is kept as is.
             val e = p.edit().putInt("settings_ver", SETTINGS_VERSION)
-            if (saved != null && saved.trim() in LEGACY_DC_IP) e.putString("dc_ip", DEFAULT_DC_IP)
+            if (saved != null && saved.trim() == LEGACY_DC_IP) e.putString("dc_ip", DEFAULT_DC_IP)
             e.apply()
-            if (saved != null && saved.trim() in LEGACY_DC_IP) return DEFAULT_DC_IP
+            if (saved != null && saved.trim() == LEGACY_DC_IP) return DEFAULT_DC_IP
         }
         return saved ?: DEFAULT_DC_IP
     }

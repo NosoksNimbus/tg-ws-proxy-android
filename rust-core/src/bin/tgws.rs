@@ -6,7 +6,7 @@ const HELP: &str = "\
   --host H                  listen address (default 127.0.0.1)
   --port N                  listen port (default 1443)
   --secret HEX              32 hex chars (random if omitted)
-  --dc-ip N:IP              DC address, repeatable (default 4 -> 149.154.167.220)
+  --dc-ip N:IP              DC address, repeatable (default 2 and 4 -> 149.154.167.220)
   -v, --verbose             debug log
   --log-file PATH           also write the log to a file (rotated)
   --log-max-mb MB           max log file size before rotation (default 5)
@@ -73,7 +73,7 @@ fn main() {
         secret = b.iter().map(|x| format!("{x:02x}")).collect();
     }
     if dc.is_empty() {
-        dc = vec!["4:149.154.167.220".into()];
+        dc = vec!["2:149.154.167.220".into(), "4:149.154.167.220".into()];
     }
     let cfg = json!({
         "host": host, "port": port, "secret": secret, "dc_ip": dc,
