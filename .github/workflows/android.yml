@@ -13,6 +13,10 @@ on:
         description: "Publish a GitHub Release (needs signing secrets)"
         type: boolean
         default: false
+      prerelease:
+        description: "Mark the release as Pre-release: the app does not offer it as an update"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -134,6 +138,7 @@ jobs:
           TAG="v${{ steps.ver.outputs.version }}"
           gh release create "$TAG" "TgWsProxy-${{ steps.ver.outputs.version }}.apk" \
             --target "${{ github.sha }}" \
+            ${{ github.event.inputs.prerelease == 'true' && '--prerelease' || '' }} \
             --title "TG WS Proxy ${{ steps.ver.outputs.version }}" \
             --notes "Android build of tg-ws-proxy core $(grep -m1 '^version' rust-core/Cargo.toml | cut -d'"' -f2)." \
             || gh release upload "$TAG" "TgWsProxy-${{ steps.ver.outputs.version }}.apk" --clobber
