@@ -383,4 +383,7 @@
     <string name="widget_noapps">No apps</string>
     <string name="widget_error">Error</string>
     <string name="state_stopping">Stopping…</string>
+    <string name="warp_apps_mobile">Mobile data</string>
+    <string name="warp_apps_wifi">Wi‑Fi</string>
+    <string name="warp_apps_wifi_off">WARP is off on Wi‑Fi. Turn on “Also on Wi‑Fi” on the WARP tab.</string>
 </resources>

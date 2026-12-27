@@ -159,16 +159,16 @@ object WarpManager {
     fun telegramPackages(): List<String> = WarpApps.telegram
     fun youtubePackages(): List<String> = WarpApps.youtube
 
-    fun selectedApps(ctx: Context): Set<String> = WarpApps.selectedApps(ctx)
+    fun selectedApps(ctx: Context, wifi: Boolean): Set<String> = WarpApps.selectedApps(ctx, wifi)
 
-    fun setSelectedApps(ctx: Context, apps: Set<String>) {
-        prefs(ctx).edit().putStringSet("apps", HashSet(apps)).apply()
+    fun setSelectedApps(ctx: Context, mobile: Set<String>, wifi: Set<String>) {
+        prefs(ctx).edit().putStringSet("apps", HashSet(mobile)).putStringSet("apps_wifi", HashSet(wifi)).apply()
         cfgVersion++
         refresh(ctx)
     }
 
     /** Selected packages that are installed right now (this is what goes into IncludedApplications). */
-    fun effectivePackages(ctx: Context): List<String> = WarpApps.effectivePackages(ctx)
+    fun effectivePackages(ctx: Context, wifi: Boolean): List<String> = WarpApps.effectivePackages(ctx, wifi)
 
     // ---- stored configs -------------------------------------------------------------
 
@@ -296,7 +296,7 @@ object WarpManager {
             status = Status.WAITING
             return
         }
-        val pkgs = effectivePackages(app)
+        val pkgs = effectivePackages(app, onWifi)
         if (pkgs.isEmpty()) {
             down(app)
             status = Status.NO_APPS
@@ -341,7 +341,7 @@ object WarpManager {
         exec.execute {
             try {
                 val (cfgId, raw) = store.activeText(ctx) ?: return@execute
-                val pkgs = effectivePackages(ctx)
+                val pkgs = effectivePackages(ctx, networks.onWifi())
                 if (pkgs.isEmpty()) return@execute
                 if (gen != stopGen) return@execute // stopped before we even began
                 val cfg = Config.parse(ByteArrayInputStream(withApps(raw, pkgs).toByteArray()))

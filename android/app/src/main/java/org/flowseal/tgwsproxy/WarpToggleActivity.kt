@@ -34,7 +34,7 @@ class WarpToggleActivity : Activity() {
                 WarpManager.status == WarpManager.Status.NO_CONFIG ||
                 WarpManager.status == WarpManager.Status.NO_APPS
         } else {
-            !WarpManager.hasConfig(app) || WarpManager.effectivePackages(app).isEmpty() ||
+            !WarpManager.hasConfig(app) || WarpManager.effectivePackages(app, Net.current(app) == Net.WIFI).isEmpty() ||
                 VpnService.prepare(app) != null
         }
         if (blocked) {

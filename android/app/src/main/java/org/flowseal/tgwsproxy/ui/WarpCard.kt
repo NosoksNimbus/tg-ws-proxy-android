@@ -1,5 +1,7 @@
 package org.flowseal.tgwsproxy.ui
 
+import androidx.compose.foundation.lazy.LazyListState
+import org.flowseal.tgwsproxy.Net
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -343,13 +345,17 @@ private fun appLabel(ctx: Context, pkg: String): String = try {
 fun WarpAppsCard(onOpenApps: () -> Unit) {
     val ctx = LocalContext.current
     val v = WarpManager.cfgVersion
-    val pkgs = remember(v) { WarpManager.effectivePackages(ctx) }
+    // the card shows the list of the network the phone is on now
+    val wifi = Net.current(ctx) == Net.WIFI
+    val pkgs = remember(v, wifi) { WarpManager.effectivePackages(ctx, wifi) }
 
     GlassCard(Modifier.fillMaxWidth(), 20.dp, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             Heading(stringResource(R.string.warp_apps_title), 15f)
-            Txt(pkgs.size.toString(), 13f, color = G.textDim, weight = FontWeight.SemiBold)
+            Txt(
+                stringResource(if (wifi) R.string.warp_apps_wifi else R.string.warp_apps_mobile) + ": " + pkgs.size,
+                13f, color = G.textDim, weight = FontWeight.SemiBold)
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,18 +379,27 @@ fun WarpAppsCard(onOpenApps: () -> Unit) {
     }
 }
 
-/** WarpApps.dc.html as a full screen: search, reset chip, app list, "Готово". */
+/** Full screen app picker with separate lists for mobile data and Wi-Fi: search, reset chip, list, "Готово". */
 @Composable
 fun WarpAppsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     BackHandler(onBack = onBack)
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var query by remember { mutableStateOf("") }
-    var sel by remember { mutableStateOf(WarpManager.selectedApps(ctx)) }
-    // Apps already in the tunnel come first. The order is fixed on opening, so rows do not jump on tap.
-    LaunchedEffect(Unit) {
-        val saved = WarpManager.selectedApps(ctx)
-        apps = withContext(Dispatchers.IO) { loadApps(ctx).sortedByDescending { it.pkg in saved } }
+    var tab by remember { mutableStateOf(if (Net.current(ctx) == Net.WIFI) "wifi" else "mobile") }
+    val savedMobile = remember { WarpManager.selectedApps(ctx, wifi = false) }
+    val savedWifi = remember { WarpManager.selectedApps(ctx, wifi = true) }
+    var selMobile by remember { mutableStateOf(savedMobile) }
+    var selWifi by remember { mutableStateOf(savedWifi) }
+    val sel = if (tab == "wifi") selWifi else selMobile
+    fun select(v: Set<String>) {
+        if (tab == "wifi") selWifi = v else selMobile = v
+    }
+    LaunchedEffect(Unit) { apps = withContext(Dispatchers.IO) { loadApps(ctx) } }
+    // Apps already in the tunnel come first. The order follows the saved list, so rows do not jump on tap.
+    val ordered = remember(apps, tab) {
+        val saved = if (tab == "wifi") savedWifi else savedMobile
+        apps?.sortedByDescending { it.pkg in saved }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -416,11 +431,20 @@ fun WarpAppsScreen(onBack: () -> Unit) {
                         },
                     )
                 }
+                GlassSegmented(
+                    listOf(
+                        "mobile" to stringResource(R.string.warp_apps_mobile),
+                        "wifi" to stringResource(R.string.warp_apps_wifi)),
+                    tab, { tab = it }, Modifier.padding(top = 10.dp))
+                if (tab == "wifi" && !WarpManager.wifiEnabled(ctx)) {
+                    Txt(stringResource(R.string.warp_apps_wifi_off), 12f, Modifier.padding(top = 8.dp), G.textDim,
+                        lineHeight = 17f)
+                }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PresetChip(stringResource(R.string.warp_preset_reset), false) { sel = emptySet() }
+                    PresetChip(stringResource(R.string.warp_preset_reset), false) { select(emptySet()) }
                 }
             }
-            val all = apps
+            val all = ordered
             if (all == null) {
                 Hint(stringResource(R.string.warp_apps_loading), Modifier.padding(start = 20.dp, top = 12.dp))
             } else {
@@ -433,13 +457,15 @@ fun WarpAppsScreen(onBack: () -> Unit) {
                     Modifier.weight(1f, fill = false).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 84.dp)
                         .clip(shape).background(G.surface).border(1.dp, G.border, shape).padding(1.dp),
                 ) {
-                    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                    // each tab starts from the top of its own list
+                    val listState = remember(tab) { LazyListState() }
+                    LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                         itemsIndexed(list, key = { _, a -> a.pkg }) { i, app ->
                             val checked = app.pkg in sel
                             ListRow(
                                 app.label, divider = i != list.lastIndex,
                                 minHeight = 60.dp,
-                                onClick = { sel = if (checked) sel - app.pkg else sel + app.pkg },
+                                onClick = { select(if (checked) sel - app.pkg else sel + app.pkg) },
                                 leading = { AppIcon(app.pkg, app.label, 36.dp) },
                                 trailing = {
                                     val box = RoundedCornerShape(7.dp)
@@ -459,7 +485,7 @@ fun WarpAppsScreen(onBack: () -> Unit) {
         }
         PrimaryButton(
             stringResource(R.string.warp_apps_done),
-            { WarpManager.setSelectedApps(ctx, sel); onBack() },
+            { WarpManager.setSelectedApps(ctx, selMobile, selWifi); onBack() },
             Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = 20.dp).fillMaxWidth())
     }
 }

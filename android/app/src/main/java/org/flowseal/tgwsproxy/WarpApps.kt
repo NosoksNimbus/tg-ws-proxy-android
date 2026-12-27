@@ -33,10 +33,19 @@ internal object WarpApps {
         try { pm.getApplicationInfo(pkg, 0); true } catch (_: Exception) { false }
 
     /**
-     * Packages the user wants in the tunnel. On first call the old behaviour is migrated once:
+     * Packages the user wants in the tunnel on Wi-Fi or on mobile data. The Wi-Fi list is the same as the
+     * mobile one until the two are saved for the first time.
+     */
+    fun selectedApps(ctx: Context, wifi: Boolean): Set<String> {
+        if (wifi) warpPrefs(ctx).getStringSet("apps_wifi", null)?.let { return HashSet(it) }
+        return mobileApps(ctx)
+    }
+
+    /**
+     * The mobile data list. On first call the old behaviour is migrated once:
      * installed Telegram clients, YouTube apps if the old YouTube switch was on, and this app.
      */
-    fun selectedApps(ctx: Context): Set<String> {
+    private fun mobileApps(ctx: Context): Set<String> {
         val p = warpPrefs(ctx)
         p.getStringSet("apps", null)?.let { return HashSet(it) }
         val pm = ctx.packageManager
@@ -53,8 +62,8 @@ internal object WarpApps {
     }
 
     /** Selected packages that are installed right now (this is what goes into IncludedApplications). */
-    fun effectivePackages(ctx: Context): List<String> {
+    fun effectivePackages(ctx: Context, wifi: Boolean): List<String> {
         val pm = ctx.packageManager
-        return selectedApps(ctx).filter { it == ctx.packageName || installed(pm, it) }.sorted()
+        return selectedApps(ctx, wifi).filter { it == ctx.packageName || installed(pm, it) }.sorted()
     }
 }

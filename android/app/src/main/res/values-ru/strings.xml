@@ -382,4 +382,7 @@
     <string name="widget_noapps">Нет приложений</string>
     <string name="widget_error">Ошибка</string>
     <string name="state_stopping">Остановка…</string>
+    <string name="warp_apps_mobile">Мобильная сеть</string>
+    <string name="warp_apps_wifi">Wi‑Fi</string>
+    <string name="warp_apps_wifi_off">WARP на Wi‑Fi выключен. Включите «Также на Wi-Fi» на вкладке WARP.</string>
 </resources>
