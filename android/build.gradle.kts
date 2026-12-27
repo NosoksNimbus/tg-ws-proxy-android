@@ -5,7 +5,7 @@ plugins {
     id("com.android.application") version "8.10.1" apply false
     // 2.2.21: hevtunnel (transitive of amneziawg 2.3.7) forces kotlin-stdlib 2.2.21,
     // and a 1.9 compiler cannot read its metadata.
-    id("org.jetbrains.kotlin.android") version "2.2.21" apply false
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
     // Required since Kotlin 2.0: the Compose compiler ships as a separate plugin.
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21" apply false
 }
