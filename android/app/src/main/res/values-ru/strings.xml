@@ -385,4 +385,15 @@
     <string name="warp_apps_mobile">Мобильная сеть</string>
     <string name="warp_apps_wifi">Wi‑Fi</string>
     <string name="warp_apps_wifi_off">WARP на Wi‑Fi выключен. Включите «Также на Wi-Fi» на вкладке WARP.</string>
+    <string name="warp_auto_fastest">Найти быстрый</string>
+    <string name="warp_auto_need_on">Сначала запустите прокси и включите WARP для этой сети.</string>
+    <string name="warp_auto_need_self">Добавьте TG WS Proxy в приложения туннеля для этой сети.</string>
+    <string name="warp_auto_testing">Проверяю %1$d из %2$d: %3$s</string>
+    <string name="warp_auto_none">Ни один конфиг не заработал.</string>
+    <string name="warp_auto_best">Выбран %1$s: %2$s Мбит/с</string>
+    <string name="warp_site_button">Конфиг с сайта</string>
+    <string name="warp_site_title">Конфиги с сайта</string>
+    <string name="warp_site_hint">Выберите AmneziaWG и скачайте — конфиг добавится сам.</string>
+    <string name="warp_site_add_q">Добавить конфиг?</string>
+    <string name="warp_site_added">Конфиг добавлен</string>
 </resources>

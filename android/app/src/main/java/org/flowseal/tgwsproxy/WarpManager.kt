@@ -392,7 +392,7 @@ object WarpManager {
     /** One retry with backoff (30 s, 2 min, 2 min) after a tunnel error while the proxy runs. */
     private fun scheduleRetry() {
         val n = retryCount
-        if (n >= retryDelaysMs.size) return
+        if (testing || n >= retryDelaysMs.size) return
         retryCount = n + 1
         main.postDelayed({
             // Only while ProxyService is still watching networks (stop() clears the callbacks).
@@ -419,6 +419,9 @@ object WarpManager {
     }
 
     // ---- statistics, health, failover, restart ----------------------------------------
+
+    /** Set while [WarpAuto] tries configs one by one: no failover or retry may switch under it. */
+    @Volatile internal var testing = false
 
     /** Current tunnel counters, or null when the tunnel is not up / the library has none. Call off the main thread. */
     fun readStats(): Stats? {
@@ -474,7 +477,7 @@ object WarpManager {
      */
     private fun failover(app: Context): Boolean {
         val (list, cur) = store.snapshot(app)
-        if (cur == null || list.size < 2) return false
+        if (testing || cur == null || list.size < 2) return false
         outageTried.add(cur.id)
         val i = list.indexOfFirst { it.id == cur.id }
         val ordered = list.drop(i + 1) + list.take(i)

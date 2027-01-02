@@ -8,7 +8,7 @@ on:
       version:
         description: "Version without 'v' (e.g. 1.11.4.1). Empty = core version from rust-core/Cargo.toml"
         required: false
-        default: "1.12.0.4"
+        default: "1.12.0.5"
       release:
         description: "Publish a GitHub Release (needs signing secrets)"
         type: boolean

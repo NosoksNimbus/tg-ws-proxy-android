@@ -386,4 +386,15 @@
     <string name="warp_apps_mobile">Mobile data</string>
     <string name="warp_apps_wifi">Wi‑Fi</string>
     <string name="warp_apps_wifi_off">WARP is off on Wi‑Fi. Turn on “Also on Wi‑Fi” on the WARP tab.</string>
+    <string name="warp_auto_fastest">Find the fastest</string>
+    <string name="warp_auto_need_on">Start the proxy and switch WARP on for this network first.</string>
+    <string name="warp_auto_need_self">Add TG WS Proxy to the tunnel apps for this network.</string>
+    <string name="warp_auto_testing">Testing %1$d of %2$d: %3$s</string>
+    <string name="warp_auto_none">No config worked.</string>
+    <string name="warp_auto_best">Picked %1$s: %2$s Mbit/s</string>
+    <string name="warp_site_button">Config from the site</string>
+    <string name="warp_site_title">Configs from the site</string>
+    <string name="warp_site_hint">Choose AmneziaWG and download: the config is added by itself.</string>
+    <string name="warp_site_add_q">Add this config?</string>
+    <string name="warp_site_added">Config added</string>
 </resources>

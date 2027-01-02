@@ -47,6 +47,7 @@ import org.flowseal.tgwsproxy.ui.MoreScreen
 import org.flowseal.tgwsproxy.ui.SystemScreen
 import org.flowseal.tgwsproxy.ui.WarpStatesScreen
 import org.flowseal.tgwsproxy.ui.WarpAppsScreen
+import org.flowseal.tgwsproxy.ui.WarpSiteScreen
 import org.flowseal.tgwsproxy.ui.CheckScreen
 import org.flowseal.tgwsproxy.ui.TrafficScreen
 import androidx.compose.runtime.Composable
@@ -142,7 +143,7 @@ class MainActivity : ComponentActivity() {
         val pager = rememberPagerState { 3 }
         val scope = rememberCoroutineScope()
         var showHelp by rememberSaveable { mutableStateOf(!Settings.onboardingDone(this@MainActivity)) }
-        // Full-screen overlay: 0 none, 1 More, 2 Log, 3 Advanced, 4 System, 5 WARP states, 6 Check, 7 Traffic, 8 WARP apps
+        // Full-screen overlay: 0 none, 1 More, 2 Log, 3 Advanced, 4 System, 5 WARP states, 6 Check, 7 Traffic, 8 WARP apps, 9 config site
         var overlay by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(overlay) { vm.logVisible = overlay == 2 }
         LaunchedEffect(openWarpRequested) {
@@ -186,7 +187,8 @@ class MainActivity : ComponentActivity() {
                         0 -> HomeScreen(vm, onOpenMenu = { overlay = 1 }, onOpenRoute = { overlay = 6 },
                             onOpenWarp = { scope.launch { pager.animateScrollToPage(1) } })
                         1 -> WarpScreen(vm, onOpenStates = { overlay = 5 }, onOpenApps = { overlay = 8 },
-                            onOpenCheck = { overlay = 6 }, onOpenTraffic = { overlay = 7 })
+                            onOpenCheck = { overlay = 6 }, onOpenTraffic = { overlay = 7 },
+                            onOpenSite = { overlay = 9 })
                         else -> SettingsScreen(vm,
                             onOpenAdvanced = { overlay = 3 }, onOpenSystem = { overlay = 4 })
                     }
@@ -227,6 +229,7 @@ class MainActivity : ComponentActivity() {
                         6 -> CheckScreen(vm, onBack = { overlay = 0 },
                             onOpenWarp = { overlay = 0; scope.launch { pager.animateScrollToPage(1) } })
                         7 -> TrafficScreen(vm, onBack = { overlay = 0 })
+                        9 -> WarpSiteScreen(onBack = { overlay = 0 })
                         else -> WarpAppsScreen(onBack = { overlay = 0 })
                     }
                 }

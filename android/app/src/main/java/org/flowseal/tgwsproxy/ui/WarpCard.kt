@@ -60,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.flowseal.tgwsproxy.R
+import org.flowseal.tgwsproxy.WarpAuto
 import org.flowseal.tgwsproxy.WarpManager
 
 // ============================ status summary ==============================================
@@ -213,7 +214,7 @@ private fun ageText(ctx: Context, ms: Long): String {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WarpConfigsCard() {
+fun WarpConfigsCard(onOpenSite: () -> Unit) {
     val ctx = LocalContext.current
     val v = WarpManager.cfgVersion
     val list = remember(v) { WarpManager.configs(ctx) }
@@ -280,6 +281,19 @@ fun WarpConfigsCard() {
                 }
             }
         }
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val busy = WarpAuto.busy
+            OutlineButton(
+                stringResource(R.string.warp_site_button), onOpenSite,
+                Modifier.weight(1f), height = 44.dp, textSize = 13f, hPad = 8.dp, enabled = !busy)
+            if (list.size > 1 || busy) {
+                OutlineButton(
+                    stringResource(R.string.warp_auto_fastest), { WarpAuto.pickFastest(ctx) },
+                    Modifier.weight(1f), height = 44.dp, textSize = 13f, hPad = 8.dp, enabled = !busy)
+            }
+        }
+        val note = WarpAuto.message
+        if (note != null) Hint(stringResource(note.res, *note.args), Modifier.padding(bottom = 8.dp))
         pasteError?.let { Hint(stringResource(R.string.warp_bad_config, it), Modifier.padding(vertical = 8.dp)) }
         WarpManager.lastNote?.let { Hint(stringResource(R.string.warp_note, it), Modifier.padding(bottom = 8.dp)) }
     }

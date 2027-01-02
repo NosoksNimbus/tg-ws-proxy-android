@@ -30,7 +30,7 @@ import org.flowseal.tgwsproxy.WarpManager
 @Composable
 fun WarpScreen(
     vm: MainViewModel, onOpenStates: () -> Unit = {}, onOpenApps: () -> Unit = {},
-    onOpenCheck: () -> Unit = {}, onOpenTraffic: () -> Unit = {},
+    onOpenCheck: () -> Unit = {}, onOpenTraffic: () -> Unit = {}, onOpenSite: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     // Re-read when the switches change outside this screen (home-screen widget).
@@ -63,7 +63,7 @@ fun WarpScreen(
                 wifi = WarpManager.wifiEnabled(ctx)
             })
         GapH(12.dp)
-        WarpConfigsCard()
+        WarpConfigsCard(onOpenSite)
         GapH(12.dp)
         WarpAppsCard(onOpenApps)
         GapH(12.dp)
